@@ -1,90 +1,34 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
 
-/* ─────────────────────────────────────────
-   DESIGN TOKENS
-───────────────────────────────────────── */
+/* ─── DESIGN TOKENS ─── */
 const C = {
-  pageBg:"#E8ECF8", sidebarBg:"#F2F4FC", cardBg:"#FFFFFF",
-  primary:"#6C63FF", primarySoft:"#EEEEFF", primaryDark:"#5A52E0",
-  blue:"#3B7FFF", blueSoft:"#EFF6FF", blueText:"#1D4ED8",
-  textH:"#0D0D1A", textB:"#3D3D50", textSub:"#7C7C96", textHint:"#ABABC0",
-  border:"#E8E8F0",
-  green:"#16A34A", greenSoft:"#DCFCE7", greenText:"#15803D",
-  orange:"#EA580C", orangeSoft:"#FFF7ED", orangeText:"#C2410C",
-  red:"#DC2626", redSoft:"#FEF2F2", redText:"#B91C1C",
-  purple:"#7C3AED", purpleSoft:"#F5F3FF", purpleText:"#6D28D9",
+  bg:"#E8ECF8", bg2:"#F1F4FB",
+  primary:"#6C63FF", primarySoft:"#EFEDFF", primaryDeep:"#5048E5",
+  card:"#FFFFFF", border:"#E4E7F1", borderSoft:"#EEF0F7",
+  ink:"#0E1330", ink2:"#2A2F4A", muted:"#6B7088", muted2:"#9094A8",
+  green:"#2BB573", greenSoft:"#E2F5EC",
+  amber:"#E89B2B", amberSoft:"#FCEFD8",
+  blue:"#4A8FE7", blueSoft:"#E1EDFB",
+  red:"#E14B4B", redSoft:"#FBE3E3",
 };
 
-const STATUS_CFG = {
-  Saved:     { dot:C.blue,   badge:{bg:C.blueSoft,   color:C.blueText}   },
-  Applied:   { dot:C.green,  badge:{bg:C.greenSoft,  color:C.greenText}  },
-  Interview: { dot:C.purple, badge:{bg:C.purpleSoft, color:C.purpleText} },
-  Offer:     { dot:C.orange, badge:{bg:C.orangeSoft, color:C.orangeText} },
-  Rejected:  { dot:C.red,    badge:{bg:C.redSoft,    color:C.redText}    },
+const STAGE_META = {
+  Saved:     { color:"#8A8FA8", bgSoft:"#F1F1F6", text:"#5C6079" },
+  Applied:   { color:"#4A8FE7", bgSoft:"#E1EDFB", text:"#4A8FE7" },
+  Interview: { color:"#6C63FF", bgSoft:"#EFEDFF", text:"#6C63FF" },
+  Offer:     { color:"#2BB573", bgSoft:"#E2F5EC", text:"#2BB573" },
+  Rejected:  { color:"#E14B4B", bgSoft:"#FBE3E3", text:"#E14B4B" },
 };
-const PIE_COLORS = {Saved:C.blue,Applied:C.green,Interview:C.purple,Offer:C.orange,Rejected:C.red};
 const STATUS_ORDER = ["Saved","Applied","Interview","Offer","Rejected"];
+const WEEK_BARS = [{l:"W18",v:1},{l:"W19",v:2},{l:"W20",v:3},{l:"W21",v:1},{l:"W22",v:2},{l:"W23",v:1}];
 
-/* ─────────────────────────────────────────
-   GLOBAL CSS
-───────────────────────────────────────── */
-const GLOBAL_CSS = `
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap');
-*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'DM Sans',system-ui,sans-serif;background:#E8ECF8;color:#3D3D50}
-::-webkit-scrollbar{width:5px;height:5px}
-::-webkit-scrollbar-thumb{background:#E8E8F0;border-radius:99px}
-input,textarea,select,button{font-family:inherit}
-@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
-@keyframes slideRight{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
-@keyframes toastIn{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
-.fade-up{animation:fadeUp .25s ease both}
-.slide-right{animation:slideRight .22s ease both}
-.nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;font-size:13.5px;font-weight:500;color:#7C7C96;cursor:pointer;transition:all .15s;border:none;background:none;width:100%;text-align:left}
-.nav-item:hover{background:#EEEEFF;color:#6C63FF}
-.nav-item.active{background:#EEEEFF;color:#6C63FF;font-weight:600}
-.card{background:#fff;border-radius:16px;border:1px solid #E8E8F0;padding:18px 20px}
-.btn-primary{background:#6C63FF;color:#fff;border:none;border-radius:12px;padding:10px 20px;font-size:13.5px;font-weight:600;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:7px}
-.btn-primary:hover{background:#5A52E0;transform:translateY(-1px)}
-.btn-outline{background:#fff;color:#6C63FF;border:1.5px solid #6C63FF;border-radius:12px;padding:9px 18px;font-size:13.5px;font-weight:600;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:7px}
-.btn-outline:hover{background:#EEEEFF}
-.btn-ghost{background:none;border:1px solid #E8E8F0;border-radius:10px;padding:7px 14px;font-size:13px;font-weight:500;color:#7C7C96;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:6px}
-.btn-ghost:hover{border-color:#6C63FF;color:#6C63FF}
-.btn-danger{background:#FEF2F2;color:#DC2626;border:1px solid #fecaca;border-radius:10px;padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s}
-.btn-danger:hover{background:#fee2e2}
-.input-field{width:100%;padding:10px 14px;border-radius:10px;border:1.5px solid #E8E8F0;font-size:14px;color:#0D0D1A;background:#fff;outline:none;transition:border-color .15s}
-.input-field:focus{border-color:#6C63FF}
-.input-field::placeholder{color:#ABABC0}
-.status-badge{display:inline-flex;align-items:center;border-radius:20px;padding:3px 10px;font-size:11.5px;font-weight:600;white-space:nowrap}
-.app-card{background:#fff;border:1px solid #E8E8F0;border-radius:14px;padding:13px 15px;display:flex;align-items:center;gap:12px;cursor:pointer;transition:all .15s}
-.app-card:hover{border-color:#6C63FF;transform:translateY(-1px);box-shadow:0 4px 16px rgba(108,99,255,.08)}
-.kanban-card{background:#fff;border:1px solid #E8E8F0;border-radius:12px;padding:12px 13px;cursor:pointer;transition:all .15s;margin-bottom:8px}
-.kanban-card:hover{border-color:#6C63FF;box-shadow:0 2px 12px rgba(108,99,255,.1)}
-.task-row{background:#fff;border:1px solid #E8E8F0;border-radius:14px;padding:12px 16px;display:flex;align-items:center;gap:12px;transition:all .15s;margin-bottom:8px}
-.task-row:hover{border-color:#c4c0f8}
-.view-btn{padding:6px 14px;border-radius:8px;font-size:13px;font-weight:500;border:none;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:6px}
-.detail-panel{position:fixed;top:0;right:0;bottom:0;width:440px;background:#fff;border-left:1px solid #E8E8F0;z-index:50;display:flex;flex-direction:column;animation:slideRight .22s ease;overflow-y:auto}
-.overlay{position:fixed;inset:0;background:rgba(13,13,26,.22);z-index:40;backdrop-filter:blur(2px);animation:fadeUp .2s ease}
-.modal-wrap{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(13,13,26,.3);backdrop-filter:blur(3px);animation:fadeUp .18s ease}
-.modal-box{background:#fff;border-radius:20px;padding:28px;width:520px;max-width:92vw;box-shadow:0 20px 60px rgba(0,0,0,.14);animation:fadeUp .2s ease}
-.toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:#1a2b1a;color:#fff;border-radius:14px;padding:13px 18px;display:flex;align-items:center;gap:10px;z-index:999;min-width:280px;max-width:420px;box-shadow:0 8px 28px rgba(0,0,0,.22);animation:toastIn .22s ease;font-size:13.5px;font-weight:500}
-table.dt{width:100%;border-collapse:collapse}
-table.dt th{text-align:left;font-size:12px;font-weight:600;color:#7C7C96;padding:10px 14px;border-bottom:1px solid #E8E8F0;white-space:nowrap;background:#F8F8FC}
-table.dt td{padding:11px 14px;font-size:13.5px;color:#3D3D50;border-bottom:1px solid #E8E8F0;vertical-align:middle}
-table.dt tr:last-child td{border-bottom:none}
-table.dt tbody tr:hover td{background:#fafafe;cursor:pointer}
-.confirm-box{background:#fff;border-radius:16px;padding:24px;width:380px;max-width:92vw;box-shadow:0 20px 60px rgba(0,0,0,.14);animation:fadeUp .2s ease;text-align:center}
-`;
-
-/* ─────────────────────────────────────────
-   SEED DATA
-───────────────────────────────────────── */
+/* ─── SEED DATA ─── */
 const SEED_APPS = [
   {id:1,company:"Adobe",  role:"UX Design Intern",      status:"Saved",    appliedOn:null,     followBy:"May 18", interviewDate:null,    source:"Company Site",appLink:"",jobDesc:"",notes:"",deadline:"May 18",lastUpdated:"May 1, 2025"},
   {id:2,company:"Notion", role:"Product Design Intern", status:"Applied",  appliedOn:"Apr 20", followBy:"May 5",  interviewDate:null,    source:"Company Site",appLink:"",jobDesc:"",notes:"Applied with portfolio link.",deadline:null,lastUpdated:"Apr 20, 2025"},
   {id:3,company:"Google", role:"UX Research Intern",    status:"Interview",appliedOn:null,     followBy:null,     interviewDate:"May 12",source:"LinkedIn",    appLink:"",jobDesc:"",notes:"Prepare case study.",deadline:null,lastUpdated:"May 2, 2025"},
-  {id:4,company:"Spotify",role:"Product Design Intern", status:"Applied",  appliedOn:"Apr 28", followBy:"May 10", interviewDate:"May 12",source:"Company Site",appLink:"https://spotify.com/careers",jobDesc:"As a Product Design Intern, you'll collaborate with cross-functional teams to create intuitive and engaging experiences for millions of Spotify users worldwide. You'll contribute to real projects, conduct user research, iterate on designs, and help shape the future of how the world listens.",notes:"Really excited about Spotify's mission and design culture.\n\nHighlighted relevant coursework and portfolio case study.\n\nMentioned interest in audio & personalization in my cover letter.",deadline:null,lastUpdated:"Apr 28, 2025"},
+  {id:4,company:"Spotify",role:"Product Design Intern", status:"Applied",  appliedOn:"Apr 28", followBy:"May 10", interviewDate:"May 12",source:"Company Site",appLink:"https://spotify.com/careers",jobDesc:"As a Product Design Intern, you'll collaborate with cross-functional teams to create intuitive and engaging experiences for millions of Spotify users worldwide.",notes:"Really excited about Spotify's mission and design culture.\n\nHighlighted relevant coursework and portfolio case study.",deadline:null,lastUpdated:"Apr 28, 2025"},
   {id:5,company:"Airbnb", role:"Product Design Intern", status:"Offer",    appliedOn:"Apr 25", followBy:null,     interviewDate:null,    source:"LinkedIn",    appLink:"",jobDesc:"",notes:"Offer received! Reviewing terms.",deadline:null,lastUpdated:"Apr 25, 2025"},
   {id:6,company:"Meta",   role:"UX Design Intern",      status:"Rejected", appliedOn:"Apr 15", followBy:null,     interviewDate:null,    source:"LinkedIn",    appLink:"",jobDesc:"",notes:"",deadline:null,lastUpdated:"Apr 15, 2025"},
 ];
@@ -96,122 +40,257 @@ const SEED_TASKS = [
   {id:5,title:"Research Company Culture of Airbnb",company:"Airbnb",role:"Product Design Intern",due:"Apr 20, 2025",notes:"Research Airbnb's design team culture and recent projects.",done:true,type:"person"},
 ];
 const SEED_RESUMES = [
-  {id:1,name:"UX Design Focus",    version:"v3",date:"May 10, 2025", tags:["UX","Figma","Research"],active:true},
-  {id:2,name:"Product Manager Mix",version:"v2",date:"Apr 20, 2025", tags:["PM","Strategy","Roadmap"],active:false},
-  {id:3,name:"General Internship", version:"v1",date:"Apr 1, 2025",  tags:["General","Versatile"],active:false},
-];
-const ACTIVITY = [
-  {id:1,text:"Airbnb sent an offer",        sub:"Product Design Intern",date:"Apr 25",color:C.orange},
-  {id:2,text:"Spotify moved to Interview",  sub:"Product Design Intern",date:"May 2", color:C.purple},
-  {id:3,text:"Google moved to Interview",   sub:"UX Research Intern",   date:"May 2", color:C.purple},
-  {id:4,text:"Adobe saved",                 sub:"UX Design Intern",     date:"May 1", color:C.blue},
-  {id:5,text:"Meta application rejected",  sub:"UX Design Intern",     date:"Apr 15",color:C.red},
+  {id:1,name:"UX Design Focus",    version:"v3",date:"May 10, 2025",tags:["UX","Figma","Research"],active:true},
+  {id:2,name:"Product Manager Mix",version:"v2",date:"Apr 20, 2025",tags:["PM","Strategy","Roadmap"],active:false},
+  {id:3,name:"General Internship", version:"v1",date:"Apr 1, 2025", tags:["General","Versatile"],active:false},
 ];
 
-/* ─────────────────────────────────────────
-   localStorage HELPERS
-───────────────────────────────────────── */
-function load(key, fallback) {
-  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
-  catch { return fallback; }
-}
-function save(key, val) {
-  try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
-}
+/* ─── localStorage ─── */
+function load(key,fb){try{const v=localStorage.getItem(key);return v?JSON.parse(v):fb;}catch{return fb;}}
+function save(key,val){try{localStorage.setItem(key,JSON.stringify(val));}catch{}}
 
-/* ─────────────────────────────────────────
-   ICONS
-───────────────────────────────────────── */
-const Ic = ({d,s=18,c="currentColor",sw=1.75,fill="none"}) => (
-  <svg width={s} height={s} viewBox="0 0 24 24" fill={fill} stroke={c} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round">
-    {Array.isArray(d)?d.map((p,i)=><path key={i} d={p}/>):<path d={d}/>}
-  </svg>
-);
-const HomeIc    =({c=C.textSub,s=18})=><Ic s={s} c={c} d={["M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1H5a1 1 0 01-1-1V9.5z","M9 21V12h6v9"]}/>;
-const FolderIc  =({c=C.textSub,s=18})=><Ic s={s} c={c} d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/>;
-const ListIc    =({c=C.textSub,s=18})=><svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={1.75} strokeLinecap="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>;
-const UserIc    =({c=C.textSub,s=18})=><Ic s={s} c={c} d={["M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2","M12 3a4 4 0 100 8 4 4 0 000-8z"]}/>;
-const SearchIc  =({c=C.textHint,s=16})=><Ic s={s} c={c} d={["M11 19a8 8 0 100-16 8 8 0 000 16z","M21 21l-4.35-4.35"]}/>;
-const PlusIc    =({c="#fff",s=18})=><Ic s={s} c={c} sw={2.5} d="M12 5v14M5 12h14"/>;
-const XIc       =({c=C.textSub,s=16})=><Ic s={s} c={c} sw={2} d="M18 6L6 18M6 6l12 12"/>;
-const CheckIc   =({c="#fff",s=13})=><Ic s={s} c={c} sw={2.5} d="M20 6L9 17l-5-5"/>;
-const ChevDn    =({c=C.textSub,s=16})=><Ic s={s} c={c} d="M6 9l6 6 6-6"/>;
-const ChevRt    =({c=C.textHint,s=15})=><Ic s={s} c={c} d="M9 18l6-6-6-6"/>;
-const ArrowLt   =({c=C.textH,s=18})=><Ic s={s} c={c} d="M19 12H5M12 5l-7 7 7 7"/>;
-const CalIc     =({c=C.primary,s=16})=><Ic s={s} c={c} d={["M8 2v3M16 2v3","M3 8h18","M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z"]}/>;
-const CalChk    =({c=C.green,s=16})=><Ic s={s} c={c} d={["M8 2v3M16 2v3","M3 8h18","M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z","M9 14l2 2 4-4"]}/>;
-const BellIc    =({c=C.primary,s=16})=><Ic s={s} c={c} d={["M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9","M13.73 21a2 2 0 01-3.46 0"]}/>;
-const EditIc    =({c=C.primary,s=15})=><Ic s={s} c={c} d={["M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7","M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"]}/>;
-const LinkIc    =({c=C.primary,s=16})=><Ic s={s} c={c} d={["M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71","M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"]}/>;
-const FileIc    =({c=C.purple,s=16})=><Ic s={s} c={c} d={["M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z","M14 2v6h6","M16 13H8","M16 17H8","M10 9H8"]}/>;
-const UsersIc   =({c=C.purple,s=16})=><Ic s={s} c={c} d={["M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2","M9 3a4 4 0 100 8 4 4 0 000-8z","M23 21v-2a4 4 0 00-3-3.87","M16 3.13a4 4 0 010 7.75"]}/>;
-const TrashIc   =({c=C.red,s=16})=><Ic s={s} c={c} d={["M3 6h18","M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a1 1 0 011-1h4a1 1 0 011 1v2"]}/>;
-const KanbanIc  =({c=C.textSub,s=16})=><Ic s={s} c={c} d={["M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"]}/>;
-const TableIc   =({c=C.textSub,s=16})=><Ic s={s} c={c} d={["M3 3h18v18H3z","M3 9h18","M3 15h18","M9 3v18","M15 3v18"]}/>;
-const SettingsIc=({c=C.textSub,s=18})=><Ic s={s} c={c} d={["M12 15a3 3 0 100-6 3 3 0 000 6z","M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"]}/>;
-const UploadIc  =({c=C.primary,s=16})=><Ic s={s} c={c} d={["M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4","M17 8l-5-5-5 5","M12 3v12"]}/>;
-const ExternalIc=({c=C.blue,s=14})=><Ic s={s} c={c} d={["M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6","M15 3h6v6","M10 14L21 3"]}/>;
+/* ─── GLOBAL CSS ─── */
+const GLOBAL_CSS = `
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:'DM Sans',-apple-system,BlinkMacSystemFont,sans-serif;background:#E8ECF8;color:#0E1330;font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+button{font-family:inherit}
+input,textarea,select{font-family:inherit}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-thumb{background:#D6DAE8;border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+.app{display:grid;grid-template-columns:240px 1fr;height:100vh;overflow:hidden}
+.main{display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.content{flex:1;overflow-y:auto;padding:24px 32px 40px}
+.sidebar{background:#E8ECF8;padding:22px 16px;display:flex;flex-direction:column;gap:4px;border-right:1px solid #E4E7F1;height:100vh;overflow-y:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 10px 22px}
+.brand-mark{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#8A7BFF 0%,#5048E5 100%);display:grid;place-items:center;color:white;font-weight:700;font-size:18px;box-shadow:0 6px 14px rgba(108,99,255,0.32);flex-shrink:0}
+.brand-name{font-weight:700;font-size:18px;letter-spacing:-0.01em;color:#0E1330}
+.nav-label{font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:#9094A8;padding:14px 12px 6px;font-weight:500}
+.nav-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;color:#2A2F4A;font-weight:500;font-size:14px;text-align:left;width:100%;cursor:pointer;transition:background .15s,color .15s;border:none;background:none}
+.nav-item:hover{background:rgba(255,255,255,0.6)}
+.nav-item.active{background:#6C63FF;color:#fff;box-shadow:0 6px 14px rgba(108,99,255,0.28)}
+.nav-badge{margin-left:auto;font-size:11px;padding:2px 8px;border-radius:999px;font-weight:600}
+.nav-item.active .nav-badge{background:rgba(255,255,255,0.25);color:#fff}
+.nav-item:not(.active) .nav-badge{background:#fff;color:#6B7088;border:1px solid #E4E7F1}
+.sidebar-foot{margin-top:auto;padding:12px 0 0}
+.upgrade-card{background:linear-gradient(160deg,#6C63FF 0%,#5048E5 100%);border-radius:14px;padding:16px;color:#fff;position:relative;overflow:hidden}
+.upgrade-card::after{content:"";position:absolute;right:-20px;top:-20px;width:80px;height:80px;background:rgba(255,255,255,0.12);border-radius:50%}
+.upgrade-card h4{margin:0 0 4px;font-size:14px;font-weight:600}
+.upgrade-card p{margin:0 0 12px;font-size:12px;opacity:0.85;line-height:1.4}
+.up-btn{background:#fff;color:#6C63FF;font-weight:600;padding:7px 14px;border-radius:8px;font-size:12px;border:none;cursor:pointer;font-family:inherit}
+.topbar{height:64px;padding:0 32px;display:flex;align-items:center;gap:20px;background:#E8ECF8;border-bottom:1px solid #E4E7F1;flex-shrink:0}
+.page-title{font-size:20px;font-weight:700;letter-spacing:-0.01em;margin:0;white-space:nowrap;color:#0E1330}
+.topbar-search{flex:1;max-width:380px;margin-left:12px;display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #E4E7F1;border-radius:10px;padding:8px 12px}
+.topbar-search input{border:none;outline:none;font:inherit;flex:1;background:transparent;color:#0E1330;font-size:13px}
+.topbar-search input::placeholder{color:#9094A8}
+.topbar-right{display:flex;align-items:center;gap:10px;margin-left:auto}
+.icon-btn{width:38px;height:38px;border-radius:10px;background:#fff;border:1px solid #E4E7F1;display:grid;place-items:center;color:#2A2F4A;position:relative;cursor:pointer;transition:color .15s;flex-shrink:0}
+.icon-btn:hover{color:#6C63FF}
+.notif-dot{position:absolute;top:8px;right:9px;width:7px;height:7px;background:#6C63FF;border-radius:50%;border:2px solid #E8ECF8}
+.avatar-btn{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#FFD580 0%,#FF8A65 100%);display:grid;place-items:center;color:#fff;font-weight:600;font-size:13px;border:none;cursor:pointer;flex-shrink:0}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:10px;font-weight:600;font-size:13px;transition:all .15s;border:1px solid transparent;white-space:nowrap;font-family:inherit;cursor:pointer}
+.btn-primary{background:#6C63FF;color:#fff;border-color:#6C63FF}
+.btn-primary:hover{background:#5048E5}
+.btn-ghost{background:#fff;color:#2A2F4A;border-color:#E4E7F1}
+.btn-ghost:hover{border-color:#6C63FF;color:#6C63FF}
+.btn-danger{background:#FBE3E3;color:#E14B4B;border:1px solid #f5baba;border-radius:10px;padding:7px 13px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:6px;transition:all .15s}
+.btn-danger:hover{background:#fdd0d0}
+.card{background:#fff;border:1px solid #E4E7F1;border-radius:14px;padding:20px}
+.card-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.card-h h3{margin:0;font-size:15px;font-weight:600}
+.card-sub{color:#6B7088;font-size:12px;margin-top:2px}
+.clink{color:#6C63FF;font-weight:500;font-size:12px;text-decoration:none;cursor:pointer;background:none;border:none;font-family:inherit}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap}
+.pill .dot-sm{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.pill-saved{background:#F1F1F6;color:#5C6079}.pill-saved .dot-sm{background:#8A8FA8}
+.pill-applied{background:#E1EDFB;color:#4A8FE7}.pill-applied .dot-sm{background:#4A8FE7}
+.pill-interview{background:#EFEDFF;color:#6C63FF}.pill-interview .dot-sm{background:#6C63FF}
+.pill-offer{background:#E2F5EC;color:#2BB573}.pill-offer .dot-sm{background:#2BB573}
+.pill-rejected{background:#FBE3E3;color:#E14B4B}.pill-rejected .dot-sm{background:#E14B4B}
+.logo{display:grid;place-items:center;color:#fff;font-weight:700;flex-shrink:0;font-family:system-ui,sans-serif}
+.logo-sm{width:28px;height:28px;font-size:11px;border-radius:8px}
+.logo-md{width:36px;height:36px;font-size:14px;border-radius:10px}
+.logo-lg{width:48px;height:48px;font-size:18px;border-radius:12px}
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.stat-card{background:#fff;border:1px solid #E4E7F1;border-radius:14px;padding:18px 20px}
+.stat-ic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;margin-bottom:14px}
+.stat-label{color:#6B7088;font-size:12px;font-weight:500}
+.stat-val{font-size:28px;font-weight:700;margin:2px 0 4px;letter-spacing:-0.02em}
+.stat-delta{font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:4px}
+.delta-up{color:#2BB573}.delta-down{color:#E14B4B}.delta-neutral{color:#6B7088}
+.grid-2-1{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-top:16px}
+.grid-1-1{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.timeline{display:flex;flex-direction:column}
+.tl-row{display:grid;grid-template-columns:72px 18px 1fr;gap:14px;padding:10px 0;align-items:start}
+.tl-date{font-size:12px;color:#6B7088;font-weight:500;padding-top:3px}
+.tl-marker{position:relative}
+.tl-marker::before{content:"";position:absolute;left:7px;top:18px;bottom:-10px;width:2px;background:#E4E7F1}
+.tl-row:last-child .tl-marker::before{display:none}
+.tl-dot{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #6C63FF;position:relative;top:3px}
+.tl-dot-green{border-color:#2BB573}
+.tl-dot-amber{border-color:#E89B2B}
+.tl-card{background:#F1F4FB;border:1px solid #EEF0F7;border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:12px}
+.tl-title{font-weight:600;font-size:13px;color:#0E1330}
+.tl-sub{font-size:12px;color:#6B7088}
+.progress{height:6px;background:#F1F4FB;border-radius:999px;overflow:hidden}
+.progress>span{display:block;height:100%;background:#6C63FF;border-radius:999px}
+.bars{display:flex;gap:6px;align-items:flex-end;height:90px;padding-top:10px}
+.bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px}
+.bar-outer{width:100%;background:#EFEDFF;border-radius:4px 4px 2px 2px;position:relative;display:flex;flex-direction:column;justify-content:flex-end}
+.bar-inner{display:block;background:#6C63FF;border-radius:4px 4px 2px 2px;width:100%}
+.bar-lbl{font-size:11px;color:#9094A8}
+.kanban{display:grid;grid-template-columns:repeat(5,minmax(185px,1fr));gap:12px;align-items:start}
+.kanban-col{background:rgba(255,255,255,0.55);border:1px solid #E4E7F1;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.kanban-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.kanban-title{font-weight:600;font-size:13px;display:flex;align-items:center;gap:8px}
+.kanban-count{font-size:11px;color:#6B7088;background:#fff;border:1px solid #E4E7F1;padding:2px 8px;border-radius:999px;font-weight:600}
+.col-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.kb-card{background:#fff;border:1px solid #E4E7F1;border-radius:12px;padding:14px;cursor:pointer;transition:all .15s}
+.kb-card:hover{box-shadow:0 4px 18px rgba(28,32,80,0.09);border-color:#D6DAE8}
+.kb-top{display:flex;align-items:flex-start;gap:10px;margin-bottom:10px}
+.kb-info{flex:1;min-width:0}
+.kb-company{font-size:12px;color:#6B7088;font-weight:500}
+.kb-role{font-weight:600;font-size:13px;color:#0E1330;margin-top:1px;line-height:1.3}
+.kb-foot{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#6B7088;gap:6px;margin-top:10px}
+.add-card{display:flex;align-items:center;justify-content:center;gap:6px;padding:10px;border-radius:10px;border:1px dashed #C9CDDB;color:#9094A8;font-size:12px;font-weight:500;background:transparent;width:100%;cursor:pointer;transition:all .15s;font-family:inherit}
+.add-card:hover{border-color:#6C63FF;color:#6C63FF}
+.tabs{display:flex;gap:4px;background:#fff;border:1px solid #E4E7F1;padding:4px;border-radius:10px}
+.tab{padding:7px 14px;border-radius:7px;font-size:13px;font-weight:500;color:#6B7088;display:flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer;transition:all .15s;border:none;background:none;font-family:inherit}
+.tab.active{background:#6C63FF;color:#fff}
+.fc{background:#fff;color:#2A2F4A;border:1px solid #E4E7F1;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px;cursor:pointer;transition:all .15s;font-family:inherit}
+.fc.fc-on{background:#6C63FF;color:#fff;border-color:#6C63FF}
+.chip-n{padding:1px 7px;border-radius:999px;font-size:11px}
+.fc.fc-on .chip-n{background:rgba(255,255,255,0.25)}
+.fc:not(.fc-on) .chip-n{background:#F1F4FB;color:#6B7088}
+.data-table{width:100%;border-collapse:collapse}
+.data-table thead th{text-align:left;font-size:11px;font-weight:600;color:#6B7088;text-transform:uppercase;letter-spacing:0.06em;padding:10px 12px;border-bottom:1px solid #E4E7F1;background:#fff}
+.data-table tbody td{padding:14px 12px;border-bottom:1px solid #EEF0F7;font-size:13px}
+.data-table tbody tr:hover td{background:#F1F4FB;cursor:pointer}
+.data-table tbody tr:last-child td{border-bottom:none}
+.menu-btn{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:#6B7088;cursor:pointer;transition:all .15s;border:none;background:none;font-family:inherit}
+.menu-btn:hover{background:#F1F4FB;color:#0E1330}
+.scrim{position:fixed;inset:0;background:rgba(14,19,48,0.32);z-index:40;opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.open{opacity:1;pointer-events:auto}
+.panel{position:fixed;top:0;right:0;height:100vh;width:480px;background:#E8ECF8;z-index:50;border-left:1px solid #E4E7F1;transform:translateX(100%);transition:transform .25s ease;display:flex;flex-direction:column}
+.panel.open{transform:translateX(0)}
+.panel-h{padding:20px 24px;border-bottom:1px solid #E4E7F1;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.panel-body{flex:1;overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:16px}
+.panel-foot{padding:16px 24px;border-top:1px solid #E4E7F1;display:flex;gap:10px;flex-shrink:0}
+.detail-row{display:grid;grid-template-columns:100px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid #EEF0F7;font-size:13px}
+.detail-row:last-child{border-bottom:none}
+.detail-k{color:#6B7088}
+.detail-v{color:#2A2F4A;font-weight:500;display:flex;align-items:center;gap:6px}
+.task-group{margin-bottom:18px}
+.tg-h{font-size:12px;font-weight:600;color:#6B7088;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;padding-left:4px}
+.task-card{background:#fff;border:1px solid #E4E7F1;border-radius:12px;padding:14px 16px;display:flex;align-items:center;gap:14px;margin-bottom:8px;transition:border-color .15s}
+.task-card:hover{border-color:#D6DAE8}
+.task-card.done-card .t-title{text-decoration:line-through;color:#9094A8}
+.t-title{font-weight:600;font-size:14px;color:#0E1330}
+.t-sub{font-size:12px;color:#6B7088;margin-top:2px;display:flex;gap:10px;align-items:center}
+.chk{border-radius:6px;border:1.5px solid #C9CDDB;display:grid;place-items:center;cursor:pointer;transition:all .15s;flex-shrink:0;background:transparent}
+.chk.chk-done{background:#6C63FF;border-color:#6C63FF;color:#fff}
+.priority{font-size:11px;padding:3px 8px;border-radius:6px;font-weight:600;white-space:nowrap}
+.p-high{background:#FBE3E3;color:#E14B4B}
+.p-med{background:#FCEFD8;color:#E89B2B}
+.p-low{background:#E1EDFB;color:#4A8FE7}
+.input-field{width:100%;padding:10px 14px;border-radius:10px;border:1.5px solid #E4E7F1;font-size:14px;color:#0E1330;background:#fff;outline:none;transition:border-color .15s;font-family:inherit}
+.input-field:focus{border-color:#6C63FF}
+.input-field::placeholder{color:#9094A8}
+.modal-wrap{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(14,19,48,0.36);backdrop-filter:blur(3px)}
+.modal-box{background:#fff;border-radius:20px;padding:28px;width:520px;max-width:92vw;box-shadow:0 20px 60px rgba(0,0,0,.14);max-height:90vh;overflow-y:auto}
+.confirm-box{background:#fff;border-radius:16px;padding:28px;width:380px;max-width:92vw;box-shadow:0 20px 60px rgba(0,0,0,.14);text-align:center}
+.toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:#1a2240;color:#fff;border-radius:14px;padding:13px 18px;display:flex;align-items:center;gap:10px;z-index:999;min-width:280px;max-width:420px;box-shadow:0 8px 28px rgba(0,0,0,.22);font-size:13.5px;font-weight:500}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.fade-up{animation:fadeUp .22s ease both}
+`;
 
-/* ─────────────────────────────────────────
-   BRAND LOGOS
-───────────────────────────────────────── */
+/* ─── BRAND COLORS ─── */
 const BRANDS = {
-  Spotify:{bg:"#1DB954",fg:"#fff",l:"S"},Google:{bg:"#fff",fg:"#4285F4",l:"G",border:`1px solid ${C.border}`},
-  Apple:{bg:"#000",fg:"#fff",l:""},Notion:{bg:"#000",fg:"#fff",l:"N"},
-  Airbnb:{bg:"#FF5A5F",fg:"#fff",l:"✦"},Meta:{bg:"#0668E1",fg:"#fff",l:"M"},
-  Adobe:{bg:"#FA0F00",fg:"#fff",l:"A"},Slack:{bg:"#4A154B",fg:"#fff",l:"#"},
-  Microsoft:{bg:"#F25022",fg:"#fff",l:"⊞"},
+  Spotify:{bg:"#1DB954",fg:"#fff"},Google:{bg:"#fff",fg:"#4285F4",border:"1px solid #E4E7F1"},
+  Apple:{bg:"#000",fg:"#fff"},Notion:{bg:"#000",fg:"#fff"},
+  Airbnb:{bg:"#FF5A5F",fg:"#fff"},Meta:{bg:"#0668E1",fg:"#fff"},
+  Adobe:{bg:"#FA0F00",fg:"#fff"},Slack:{bg:"#4A154B",fg:"#fff"},
 };
-function Logo({company,size=40}){
-  const b=BRANDS[company]||{bg:C.primary,fg:"#fff",l:company[0]};
-  return <div style={{width:size,height:size,borderRadius:Math.round(size*.27),background:b.bg,display:"flex",alignItems:"center",justifyContent:"center",fontSize:size*.38,fontWeight:700,color:b.fg,flexShrink:0,border:b.border||"none",fontFamily:"system-ui,sans-serif"}}>{b.l||company[0]}</div>;
-}
-function Badge({status}){
-  const cfg=STATUS_CFG[status]||STATUS_CFG.Applied;
-  return <span className="status-badge" style={{background:cfg.badge.bg,color:cfg.badge.color}}>{status}</span>;
+
+function Logo({company,size="md"}){
+  const b=BRANDS[company]||{bg:C.primary,fg:"#fff"};
+  return(
+    <div className={`logo logo-${size}`} style={{background:b.bg,border:b.border||"none",color:b.fg}}>
+      {company?.[0]||"?"}
+    </div>
+  );
 }
 
-/* ─────────────────────────────────────────
-   SHARED UI
-───────────────────────────────────────── */
+function StagePill({status}){
+  const s=(status||"saved").toLowerCase();
+  return(
+    <span className={`pill pill-${s}`}>
+      <span className="dot-sm"/>
+      {status}
+    </span>
+  );
+}
+
+/* ─── ICONS ─── */
+function Icon({name,size=18,color="currentColor"}){
+  const p={width:size,height:size,viewBox:"0 0 24 24",fill:"none",stroke:color,strokeWidth:1.7,strokeLinecap:"round",strokeLinejoin:"round"};
+  switch(name){
+    case "dashboard": return <svg {...p}><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>;
+    case "apps":      return <svg {...p}><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 4v16"/></svg>;
+    case "tasks":     return <svg {...p}><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/></svg>;
+    case "user":      return <svg {...p}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>;
+    case "settings":  return <svg {...p}><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.94 1.7 1.7 0 0 0 4.26 7.07L4.2 7a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09c0 .69.39 1.3 1.03 1.56a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c0 .69.39 1.3 1.03 1.56H21a2 2 0 1 1 0 4h-.09c-.69 0-1.3.39-1.56 1.03Z"/></svg>;
+    case "search":    return <svg {...p}><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>;
+    case "bell":      return <svg {...p}><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/></svg>;
+    case "plus":      return <svg {...p}><path d="M12 5v14M5 12h14"/></svg>;
+    case "filter":    return <svg {...p}><path d="M3 5h18M6 12h12M10 19h4"/></svg>;
+    case "close":     return <svg {...p}><path d="M6 6l12 12M18 6 6 18"/></svg>;
+    case "more":      return <svg {...p}><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>;
+    case "clock":     return <svg {...p}><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>;
+    case "external":  return <svg {...p}><path d="M14 3h7v7"/><path d="M21 3 11 13"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg>;
+    case "edit":      return <svg {...p}><path d="M4 20h4l11-11-4-4L4 16v4Z"/><path d="m14 5 4 4"/></svg>;
+    case "check":     return <svg {...p}><path d="m5 12 5 5 9-11"/></svg>;
+    case "trash":     return <svg {...p}><path d="M4 7h16M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13"/></svg>;
+    case "link":      return <svg {...p}><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>;
+    case "briefcase": return <svg {...p}><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></svg>;
+    case "arrow-up":  return <svg {...p}><path d="m6 14 6-6 6 6"/></svg>;
+    case "arrow-down":return <svg {...p}><path d="m6 10 6 6 6-6"/></svg>;
+    case "calendar":  return <svg {...p}><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/></svg>;
+    case "mail":      return <svg {...p}><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>;
+    case "upload":    return <svg {...p}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></svg>;
+    case "file":      return <svg {...p}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>;
+    default: return null;
+  }
+}
+
+/* ─── TOAST ─── */
 function Toast({message,onClose}){
   useEffect(()=>{const t=setTimeout(onClose,3400);return()=>clearTimeout(t);},[]);
   return(
     <div className="toast">
-      <div style={{width:26,height:26,borderRadius:"50%",background:C.green,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><CheckIc/></div>
+      <div style={{width:24,height:24,borderRadius:"50%",background:C.green,display:"grid",placeItems:"center",flexShrink:0}}>
+        <Icon name="check" size={12} color="#fff"/>
+      </div>
       <span style={{flex:1}}>{message}</span>
       <button onClick={onClose} style={{background:"none",border:"none",color:"rgba(255,255,255,.5)",fontSize:18,lineHeight:1,cursor:"pointer"}}>×</button>
     </div>
   );
 }
-function SearchBar({value,onChange,placeholder="Search company or role…"}){
-  return(
-    <div style={{position:"relative"}}>
-      <div style={{position:"absolute",left:12,top:"50%",transform:"translateY(-50%)",pointerEvents:"none"}}><SearchIc/></div>
-      <input className="input-field" style={{paddingLeft:36}} value={value} onChange={onChange} placeholder={placeholder}/>
-    </div>
-  );
-}
-function SectionHdr({title,action}){
-  return(
-    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
-      <h3 style={{fontSize:15,fontWeight:700,color:C.textH,margin:0}}>{title}</h3>
-      {action}
-    </div>
-  );
-}
-function IBox({icon,bg,size=34}){
-  return <div style={{width:size,height:size,borderRadius:9,background:bg,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>{icon}</div>;
-}
+
+/* ─── CONFIRM ─── */
 function Confirm({message,onConfirm,onCancel}){
   return(
     <div className="modal-wrap">
       <div className="confirm-box">
-        <div style={{width:48,height:48,borderRadius:"50%",background:C.redSoft,display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 14px"}}><TrashIc c={C.red} s={22}/></div>
-        <p style={{fontSize:15,fontWeight:600,color:C.textH,marginBottom:8}}>Delete this?</p>
-        <p style={{fontSize:13.5,color:C.textSub,marginBottom:20}}>{message}</p>
+        <div style={{width:48,height:48,borderRadius:"50%",background:C.redSoft,display:"grid",placeItems:"center",margin:"0 auto 14px"}}>
+          <Icon name="trash" size={22} color={C.red}/>
+        </div>
+        <p style={{fontSize:15,fontWeight:600,color:C.ink,marginBottom:8}}>Delete this?</p>
+        <p style={{fontSize:13,color:C.muted,marginBottom:20}}>{message}</p>
         <div style={{display:"flex",gap:10,justifyContent:"center"}}>
-          <button className="btn-ghost" onClick={onCancel}>Cancel</button>
+          <button className="btn btn-ghost" onClick={onCancel}>Cancel</button>
           <button className="btn-danger" onClick={onConfirm}>Delete</button>
         </div>
       </div>
@@ -219,345 +298,567 @@ function Confirm({message,onConfirm,onCancel}){
   );
 }
 
-/* ─────────────────────────────────────────
-   APP FORM  (Add & Edit)
-───────────────────────────────────────── */
-const EMPTY_APP_FORM = {company:"",role:"",status:"Applied",appliedOn:"",followBy:"",interviewDate:"",deadline:"",source:"Company Site",appLink:"",jobDesc:"",notes:""};
+/* ─── APP FORM ─── */
+const EMPTY_APP={company:"",role:"",status:"Applied",appliedOn:"",followBy:"",interviewDate:"",deadline:"",source:"Company Site",appLink:"",jobDesc:"",notes:""};
 function AppForm({initial,onSave,onClose,title}){
-  const [f,setF]=useState(initial||EMPTY_APP_FORM);
+  const [f,setF]=useState(initial||EMPTY_APP);
   const set=k=>e=>setF(p=>({...p,[k]:e.target.value}));
-  const valid=f.company.trim()&&f.role.trim();
+  const ok=f.company.trim()&&f.role.trim();
   return(
     <div className="modal-wrap">
-      <div className="modal-box" style={{maxHeight:"88vh",overflowY:"auto"}}>
+      <div className="modal-box">
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20}}>
-          <h3 style={{fontSize:18,fontWeight:800,color:C.textH}}>{title}</h3>
-          <button onClick={onClose} style={{background:C.pageBg,border:"none",borderRadius:"50%",width:30,height:30,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer"}}><XIc/></button>
+          <h3 style={{fontSize:18,fontWeight:700,color:C.ink}}>{title}</h3>
+          <button onClick={onClose} className="icon-btn" style={{width:30,height:30,borderRadius:"50%"}}><Icon name="close" size={15}/></button>
         </div>
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
-          {[["Company *","company"],["Position *","role"],["Applied on","appliedOn"],["Follow up by","followBy"],["Interview date","interviewDate"],["Deadline","deadline"],["Application link","appLink"],["Source","source"]].map(([label,key])=>(
+          {[["Company *","company"],["Position *","role"],["Applied on","appliedOn"],["Follow up by","followBy"],["Interview date","interviewDate"],["Deadline","deadline"],["Application link","appLink"],["Source","source"]].map(([lbl,key])=>(
             <div key={key}>
-              <label style={{fontSize:12.5,fontWeight:600,color:C.textSub,display:"block",marginBottom:5}}>{label}</label>
-              <input className="input-field" placeholder={label.replace(" *","")} value={f[key]} onChange={set(key)}/>
+              <label style={{fontSize:12,fontWeight:600,color:C.muted,display:"block",marginBottom:5}}>{lbl}</label>
+              <input className="input-field" placeholder={lbl.replace(" *","")} value={f[key]} onChange={set(key)}/>
             </div>
           ))}
           <div>
-            <label style={{fontSize:12.5,fontWeight:600,color:C.textSub,display:"block",marginBottom:5}}>Status *</label>
+            <label style={{fontSize:12,fontWeight:600,color:C.muted,display:"block",marginBottom:5}}>Status *</label>
             <select className="input-field" value={f.status} onChange={set("status")}>
               {STATUS_ORDER.map(s=><option key={s}>{s}</option>)}
             </select>
           </div>
         </div>
         <div style={{marginTop:12}}>
-          <label style={{fontSize:12.5,fontWeight:600,color:C.textSub,display:"block",marginBottom:5}}>Job Description</label>
+          <label style={{fontSize:12,fontWeight:600,color:C.muted,display:"block",marginBottom:5}}>Job Description</label>
           <textarea className="input-field" rows={3} placeholder="Paste job description…" value={f.jobDesc} onChange={set("jobDesc")} style={{resize:"vertical"}}/>
         </div>
         <div style={{marginTop:12}}>
-          <label style={{fontSize:12.5,fontWeight:600,color:C.textSub,display:"block",marginBottom:5}}>Notes</label>
+          <label style={{fontSize:12,fontWeight:600,color:C.muted,display:"block",marginBottom:5}}>Notes</label>
           <textarea className="input-field" rows={3} placeholder="Any notes about this application…" value={f.notes} onChange={set("notes")} style={{resize:"vertical"}}/>
         </div>
         <div style={{display:"flex",gap:10,marginTop:20}}>
-          <button className="btn-outline" style={{flex:1,justifyContent:"center"}} onClick={onClose}>Cancel</button>
-          <button className="btn-primary" style={{flex:1,justifyContent:"center",opacity:valid?1:.5}} onClick={()=>valid&&onSave(f)}>Save</button>
+          <button className="btn btn-ghost" style={{flex:1,justifyContent:"center"}} onClick={onClose}>Cancel</button>
+          <button className="btn btn-primary" style={{flex:1,justifyContent:"center",opacity:ok?1:.5}} onClick={()=>ok&&onSave(f)}>Save</button>
         </div>
       </div>
     </div>
   );
 }
 
-/* ─────────────────────────────────────────
-   TASK FORM  (Add & Edit)
-───────────────────────────────────────── */
-const EMPTY_TASK_FORM={title:"",company:"",role:"",due:"",notes:"",type:"calendar"};
+/* ─── TASK FORM ─── */
+const EMPTY_TASK={title:"",company:"",role:"",due:"",notes:"",type:"calendar"};
 function TaskForm({initial,onSave,onClose,title}){
-  const [f,setF]=useState(initial||EMPTY_TASK_FORM);
+  const [f,setF]=useState(initial||EMPTY_TASK);
   const set=k=>e=>setF(p=>({...p,[k]:e.target.value}));
-  const valid=f.title.trim()&&f.company.trim();
+  const ok=f.title.trim()&&f.company.trim();
   return(
     <div className="modal-wrap">
       <div className="modal-box" style={{width:440}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20}}>
-          <h3 style={{fontSize:18,fontWeight:800,color:C.textH}}>{title}</h3>
-          <button onClick={onClose} style={{background:C.pageBg,border:"none",borderRadius:"50%",width:30,height:30,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer"}}><XIc/></button>
+          <h3 style={{fontSize:18,fontWeight:700,color:C.ink}}>{title}</h3>
+          <button onClick={onClose} className="icon-btn" style={{width:30,height:30,borderRadius:"50%"}}><Icon name="close" size={15}/></button>
         </div>
-        {[["Task title *","title"],["Company *","company"],["Role","role"],["Due date","due"]].map(([label,key])=>(
+        {[["Task title *","title"],["Company *","company"],["Role","role"],["Due date","due"]].map(([lbl,key])=>(
           <div key={key} style={{marginBottom:12}}>
-            <label style={{fontSize:12.5,fontWeight:600,color:C.textSub,display:"block",marginBottom:5}}>{label}</label>
-            <input className="input-field" placeholder={label.replace(" *","")} value={f[key]} onChange={set(key)}/>
+            <label style={{fontSize:12,fontWeight:600,color:C.muted,display:"block",marginBottom:5}}>{lbl}</label>
+            <input className="input-field" placeholder={lbl.replace(" *","")} value={f[key]} onChange={set(key)}/>
           </div>
         ))}
         <div style={{marginBottom:12}}>
-          <label style={{fontSize:12.5,fontWeight:600,color:C.textSub,display:"block",marginBottom:5}}>Type</label>
+          <label style={{fontSize:12,fontWeight:600,color:C.muted,display:"block",marginBottom:5}}>Type</label>
           <select className="input-field" value={f.type} onChange={set("type")}>
             <option value="calendar">Deadline / Follow-up</option>
             <option value="person">Interview / Meeting</option>
           </select>
         </div>
         <div style={{marginBottom:20}}>
-          <label style={{fontSize:12.5,fontWeight:600,color:C.textSub,display:"block",marginBottom:5}}>Notes</label>
+          <label style={{fontSize:12,fontWeight:600,color:C.muted,display:"block",marginBottom:5}}>Notes</label>
           <textarea className="input-field" rows={3} placeholder="Any notes…" value={f.notes} onChange={set("notes")} style={{resize:"vertical"}}/>
         </div>
         <div style={{display:"flex",gap:10}}>
-          <button className="btn-outline" style={{flex:1,justifyContent:"center"}} onClick={onClose}>Cancel</button>
-          <button className="btn-primary" style={{flex:1,justifyContent:"center",opacity:valid?1:.5}} onClick={()=>valid&&onSave(f)}>Save</button>
+          <button className="btn btn-ghost" style={{flex:1,justifyContent:"center"}} onClick={onClose}>Cancel</button>
+          <button className="btn btn-primary" style={{flex:1,justifyContent:"center",opacity:ok?1:.5}} onClick={()=>ok&&onSave(f)}>Save</button>
         </div>
       </div>
     </div>
   );
 }
 
-/* ─────────────────────────────────────────
-   APPLICATION DETAIL PANEL
-───────────────────────────────────────── */
+/* ─── helpers ─── */
+function getNextStep(app){
+  switch(app.status){
+    case "Saved": return app.deadline?`Apply by ${app.deadline}`:"Apply when ready";
+    case "Applied": return app.followBy?`Follow up by ${app.followBy}`:"Awaiting reply";
+    case "Interview": return app.interviewDate?`Interview on ${app.interviewDate}`:"Prep for interview";
+    case "Offer": return "Review and respond to offer";
+    case "Rejected": return "Application closed";
+    default: return "—";
+  }
+}
+
+/* ─── APP DETAIL PANEL ─── */
 function AppDetail({app,allApps,onClose,onUpdateStatus,onEdit,onDelete,showToast}){
-  const [showStatus,setShowStatus]=useState(false);
+  const [showStatusModal,setShowStatusModal]=useState(false);
   const [selStatus,setSelStatus]=useState(app.status);
   const [editingNotes,setEditingNotes]=useState(false);
   const [notesVal,setNotesVal]=useState(app.notes||"");
-  const [expanded,setExpanded]=useState(false);
   const current=allApps.find(a=>a.id===app.id)||app;
+  const currentIdx=STATUS_ORDER.indexOf(current.status);
+  const isRejected=current.status==="Rejected";
 
-  const handleUpdate=()=>{
+  const handleUpdateStatus=()=>{
     onUpdateStatus(current.id,selStatus);
-    setShowStatus(false);
+    setShowStatusModal(false);
     showToast(`${current.company} moved to ${selStatus}!`);
   };
   const handleSaveNotes=()=>{
-    onEdit({...current,notes:notesVal,lastUpdated:new Date().toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})});
+    const now=new Date().toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
+    onEdit({...current,notes:notesVal,lastUpdated:now});
     setEditingNotes(false);
     showToast("Notes saved!");
   };
 
-  const infoItems=[
-    {icon:<CalChk c={C.green} s={18}/>,bg:"#F0FDF4",label:"Applied on",  value:current.appliedOn||"—",     color:C.green},
-    {icon:<CalIc  c={C.orange} s={18}/>,bg:C.orangeSoft,label:"Follow up", value:current.followBy||"—",      color:C.orange},
-    {icon:<UsersIc c={C.purple} s={18}/>,bg:C.purpleSoft,label:"Interview",value:current.interviewDate||"—", color:C.purple},
-    {icon:<LinkIc  c={C.blue} s={18}/>,bg:C.blueSoft,label:"Source",     value:current.source||"—",         color:C.blue},
-  ];
-
   return(
     <>
-      <div className="overlay" onClick={onClose}/>
-      <div className="detail-panel">
+      <div className="scrim open" onClick={onClose}/>
+      <aside className="panel open">
         {/* header */}
-        <div style={{padding:"22px 24px 18px",borderBottom:`1px solid ${C.border}`}}>
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:18}}>
-            <button onClick={onClose} style={{background:C.pageBg,border:"none",borderRadius:"50%",width:34,height:34,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer"}}>
-              <ArrowLt s={17}/>
-            </button>
-            <div style={{display:"flex",alignItems:"center",gap:8}}>
-              <button className="btn-ghost" style={{padding:"6px 11px",fontSize:12}} onClick={()=>onEdit(current)}>
-                <EditIc s={14}/> Edit
-              </button>
-              <button className="btn-danger" style={{padding:"6px 11px",fontSize:12}} onClick={()=>onDelete(current.id)}>
-                <TrashIc s={14}/> Delete
-              </button>
-            </div>
-          </div>
-          <div style={{display:"flex",alignItems:"center",gap:14,marginBottom:16}}>
-            <Logo company={current.company} size={54}/>
+        <div className="panel-h">
+          <div style={{display:"flex",alignItems:"center",gap:12}}>
+            <Logo company={current.company} size="lg"/>
             <div>
-              <div style={{fontSize:20,fontWeight:800,color:C.textH,letterSpacing:"-0.4px",marginBottom:3}}>{current.company}</div>
-              <div style={{fontSize:13.5,color:C.textSub,marginBottom:7}}>{current.role}</div>
-              <Badge status={current.status}/>
+              <div style={{fontSize:11,color:C.muted,fontWeight:500,textTransform:"uppercase",letterSpacing:"0.06em"}}>{current.company}</div>
+              <div style={{fontWeight:700,fontSize:17,marginTop:2,letterSpacing:"-0.01em",color:C.ink}}>{current.role}</div>
+              <div style={{marginTop:6}}><StagePill status={current.status}/></div>
             </div>
           </div>
-          <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8,background:C.pageBg,borderRadius:12,padding:"12px 10px"}}>
-            {infoItems.map(it=>(
-              <div key={it.label} style={{textAlign:"center"}}>
-                <div style={{width:32,height:32,borderRadius:8,background:it.bg,display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 5px"}}>{it.icon}</div>
-                <div style={{fontSize:10,color:C.textSub,marginBottom:1,fontWeight:500}}>{it.label}</div>
-                <div style={{fontSize:11,fontWeight:700,color:it.color}}>{it.value}</div>
-              </div>
-            ))}
-          </div>
+          <button className="icon-btn" onClick={onClose}><Icon name="close" size={16}/></button>
         </div>
 
         {/* body */}
-        <div style={{padding:"18px 24px",flex:1,overflowY:"auto",display:"flex",flexDirection:"column",gap:12}}>
-          {/* app link */}
-          <div className="card" style={{padding:"13px 15px"}}>
-            <div style={{display:"flex",alignItems:"center",gap:10}}>
-              <IBox icon={<LinkIc c={C.primary} s={16}/>} bg={C.primarySoft}/>
-              <span style={{flex:1,fontWeight:600,fontSize:14,color:C.textH}}>Application Link</span>
-              {current.appLink
-                ? <a href={current.appLink} target="_blank" rel="noreferrer" style={{display:"flex",alignItems:"center",gap:5,background:C.pageBg,border:"none",borderRadius:20,padding:"5px 12px",fontSize:12,color:C.blue,fontWeight:600,textDecoration:"none"}}>Open <ExternalIc/></a>
-                : <span style={{fontSize:12,color:C.textHint}}>Not added</span>}
+        <div className="panel-body">
+          {/* stage tracker */}
+          <div>
+            <div style={{fontSize:12,fontWeight:600,color:C.muted,textTransform:"uppercase",letterSpacing:"0.06em",marginBottom:10}}>Pipeline stage</div>
+            <div style={{display:"flex",gap:4}}>
+              {STATUS_ORDER.map((s,i)=>{
+                const reached=isRejected?(s==="Rejected"):(i<=currentIdx);
+                return(
+                  <div key={s} style={{flex:1}}>
+                    <div style={{height:6,borderRadius:999,background:reached?STAGE_META[s].color:"#F1F4FB",marginBottom:6}}/>
+                    <div style={{fontSize:11,fontWeight:600,color:reached?C.ink:C.muted2}}>{s}</div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* quick info */}
+          <div className="card" style={{padding:"4px 16px"}}>
+            {[
+              ["Applied",  current.appliedOn||"—"],
+              ["Follow up",current.followBy||"—"],
+              ["Interview",current.interviewDate||"—"],
+              ["Deadline", current.deadline||"—"],
+              ["Source",   current.source||"—"],
+            ].map(([k,v])=>(
+              <div className="detail-row" key={k}>
+                <div className="detail-k">{k}</div>
+                <div className="detail-v">{v}</div>
+              </div>
+            ))}
+            {current.appLink&&(
+              <div className="detail-row">
+                <div className="detail-k">Link</div>
+                <div className="detail-v">
+                  <a href={current.appLink} target="_blank" rel="noreferrer" style={{color:C.blue,fontWeight:600,fontSize:12,display:"inline-flex",alignItems:"center",gap:4,textDecoration:"none"}}>
+                    Open <Icon name="external" size={12} color={C.blue}/>
+                  </a>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* next step */}
+          <div className="card" style={{background:C.primarySoft,borderColor:"#D9D5FF",padding:"14px 16px"}}>
+            <div style={{display:"flex",alignItems:"center",gap:12}}>
+              <div style={{width:40,height:40,borderRadius:10,background:C.primary,color:"#fff",display:"grid",placeItems:"center",flexShrink:0}}>
+                <Icon name="calendar" size={18} color="#fff"/>
+              </div>
+              <div style={{flex:1}}>
+                <div style={{fontSize:11,fontWeight:600,color:C.primary,textTransform:"uppercase",letterSpacing:"0.06em"}}>Next step</div>
+                <div style={{fontWeight:600,fontSize:14,marginTop:2,color:C.ink}}>{getNextStep(current)}</div>
+              </div>
             </div>
           </div>
 
           {/* job desc */}
           {current.jobDesc&&(
-            <div className="card" style={{padding:"13px 15px"}}>
-              <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:10}}>
-                <IBox icon={<FileIc c={C.purple} s={16}/>} bg={C.purpleSoft}/>
-                <span style={{fontWeight:600,fontSize:14,color:C.textH}}>Job Description</span>
-              </div>
-              <p style={{fontSize:13,color:C.textB,lineHeight:1.7}}>{expanded?current.jobDesc:current.jobDesc.slice(0,160)+"…"}</p>
-              <button onClick={()=>setExpanded(!expanded)} style={{background:"none",border:"none",color:C.primary,fontSize:12.5,fontWeight:600,marginTop:6,cursor:"pointer",padding:0}}>{expanded?"Show less":"Show more"}</button>
+            <div className="card" style={{padding:"14px 16px"}}>
+              <div style={{fontSize:12,fontWeight:600,color:C.muted,textTransform:"uppercase",letterSpacing:"0.06em",marginBottom:10}}>Job Description</div>
+              <p style={{fontSize:13,color:C.ink2,lineHeight:1.7}}>{current.jobDesc}</p>
             </div>
           )}
 
           {/* notes */}
-          <div className="card" style={{padding:"13px 15px"}}>
+          <div className="card" style={{background:"#FFFBE9",borderColor:"#F4E9BD",padding:"14px 16px"}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
-              <div style={{display:"flex",alignItems:"center",gap:10}}>
-                <IBox icon={<FileIc c={C.purple} s={16}/>} bg={C.purpleSoft}/>
-                <span style={{fontWeight:600,fontSize:14,color:C.textH}}>Notes</span>
-              </div>
+              <div style={{fontSize:12,fontWeight:600,color:"#8B7A2A",textTransform:"uppercase",letterSpacing:"0.06em"}}>Notes</div>
               {!editingNotes
-                ? <button style={{background:"none",border:"none",color:C.primary,fontSize:12.5,fontWeight:600,cursor:"pointer",display:"flex",alignItems:"center",gap:4}} onClick={()=>setEditingNotes(true)}><EditIc/> Edit</button>
-                : <div style={{display:"flex",gap:6}}>
-                    <button className="btn-ghost" style={{padding:"4px 10px",fontSize:12}} onClick={()=>setEditingNotes(false)}>Cancel</button>
-                    <button className="btn-primary" style={{padding:"4px 10px",fontSize:12}} onClick={handleSaveNotes}>Save</button>
-                  </div>}
+                ?<button className="clink" onClick={()=>setEditingNotes(true)} style={{display:"inline-flex",alignItems:"center",gap:4}}><Icon name="edit" size={12} color={C.primary}/> Edit</button>
+                :<div style={{display:"flex",gap:6}}>
+                  <button className="btn btn-ghost" style={{padding:"4px 10px",fontSize:12}} onClick={()=>setEditingNotes(false)}>Cancel</button>
+                  <button className="btn btn-primary" style={{padding:"4px 10px",fontSize:12}} onClick={handleSaveNotes}>Save</button>
+                </div>
+              }
             </div>
             {editingNotes
-              ? <textarea className="input-field" rows={5} value={notesVal} onChange={e=>setNotesVal(e.target.value)} style={{resize:"vertical"}} autoFocus/>
-              : <><p style={{fontSize:13,color:C.textB,lineHeight:1.75,whiteSpace:"pre-line"}}>{current.notes||<span style={{color:C.textHint}}>No notes yet. Click Edit to add.</span>}</p>
-                  {current.lastUpdated&&<p style={{fontSize:11,color:C.textHint,marginTop:8}}>Last updated {current.lastUpdated}</p>}</>}
+              ?<textarea className="input-field" rows={5} value={notesVal} onChange={e=>setNotesVal(e.target.value)} style={{resize:"vertical",background:"#FFFDF0"}} autoFocus/>
+              :<p style={{fontSize:13,color:C.ink2,lineHeight:1.7,whiteSpace:"pre-line"}}>
+                  {current.notes||<span style={{color:C.muted2}}>No notes yet. Click Edit to add.</span>}
+                </p>
+            }
+            {current.lastUpdated&&!editingNotes&&<p style={{fontSize:11,color:"#9E8A48",marginTop:8}}>Updated {current.lastUpdated}</p>}
           </div>
         </div>
 
-        {/* CTAs */}
-        <div style={{padding:"16px 24px",borderTop:`1px solid ${C.border}`,display:"flex",gap:10}}>
-          <button className="btn-primary" style={{flex:1,justifyContent:"center"}} onClick={()=>setShowStatus(true)}>Update Status</button>
-          <button className="btn-outline" style={{flex:1,justifyContent:"center"}}><BellIc/> Reminder</button>
+        {/* footer */}
+        <div className="panel-foot">
+          <button className="btn-danger" onClick={()=>onDelete(current.id)} style={{flex:1,justifyContent:"center"}}>
+            <Icon name="trash" size={14} color={C.red}/>Delete
+          </button>
+          <button className="btn btn-ghost" onClick={()=>onEdit(current)} style={{flex:1,justifyContent:"center"}}>
+            <Icon name="edit" size={14}/>Edit
+          </button>
+          <button className="btn btn-primary" onClick={()=>setShowStatusModal(true)} style={{flex:1,justifyContent:"center"}}>
+            Update Status
+          </button>
         </div>
 
         {/* status modal */}
-        {showStatus&&(
+        {showStatusModal&&(
           <div className="modal-wrap">
             <div className="modal-box" style={{width:380}}>
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
-                <h3 style={{fontSize:18,fontWeight:800,color:C.textH}}>Update Status</h3>
-                <button onClick={()=>setShowStatus(false)} style={{background:C.pageBg,border:"none",borderRadius:"50%",width:30,height:30,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer"}}><XIc/></button>
+                <h3 style={{fontSize:18,fontWeight:700,color:C.ink}}>Update Status</h3>
+                <button onClick={()=>setShowStatusModal(false)} className="icon-btn" style={{width:30,height:30,borderRadius:"50%"}}><Icon name="close" size={15}/></button>
               </div>
-              <p style={{fontSize:12.5,color:C.textSub,marginBottom:12}}>Select new status</p>
+              <p style={{fontSize:12,color:C.muted,marginBottom:12}}>Select new status</p>
               {STATUS_ORDER.map(s=>{
-                const cfg=STATUS_CFG[s];const chosen=selStatus===s;
+                const chosen=selStatus===s;
                 return(
-                  <div key={s} onClick={()=>setSelStatus(s)} style={{display:"flex",alignItems:"center",gap:12,padding:"11px 13px",border:`${chosen?"2px":"1px"} solid ${chosen?C.primary:C.border}`,borderRadius:11,marginBottom:8,cursor:"pointer",background:chosen?C.primarySoft:C.cardBg,transition:"all .12s"}}>
-                    <div style={{width:9,height:9,borderRadius:"50%",background:cfg.dot}}/>
-                    <span style={{flex:1,fontSize:14,fontWeight:chosen?600:400,color:C.textH}}>{s}</span>
-                    <div style={{width:18,height:18,borderRadius:"50%",border:`2px solid ${chosen?C.primary:C.border}`,display:"flex",alignItems:"center",justifyContent:"center"}}>
+                  <div key={s} onClick={()=>setSelStatus(s)}
+                    style={{display:"flex",alignItems:"center",gap:12,padding:"11px 13px",border:`${chosen?"2px":"1px"} solid ${chosen?C.primary:C.border}`,borderRadius:11,marginBottom:8,cursor:"pointer",background:chosen?C.primarySoft:C.card,transition:"all .12s"}}>
+                    <div style={{width:9,height:9,borderRadius:"50%",background:STAGE_META[s].color}}/>
+                    <span style={{flex:1,fontSize:14,fontWeight:chosen?600:400,color:C.ink}}>{s}</span>
+                    <div style={{width:18,height:18,borderRadius:"50%",border:`2px solid ${chosen?C.primary:C.border}`,display:"grid",placeItems:"center"}}>
                       {chosen&&<div style={{width:9,height:9,borderRadius:"50%",background:C.primary}}/>}
                     </div>
                   </div>
                 );
               })}
-              <button className="btn-primary" style={{width:"100%",justifyContent:"center",marginTop:10,padding:"13px"}} onClick={handleUpdate}>Update</button>
+              <button className="btn btn-primary" style={{width:"100%",justifyContent:"center",marginTop:10,padding:"13px"}} onClick={handleUpdateStatus}>Update</button>
             </div>
           </div>
         )}
-      </div>
+      </aside>
     </>
   );
 }
 
-/* ─────────────────────────────────────────
-   DASHBOARD
-───────────────────────────────────────── */
+/* ─── DASHBOARD ─── */
 function Dashboard({apps,tasks}){
   const counts=STATUS_ORDER.reduce((a,s)=>{a[s]=apps.filter(x=>x.status===s).length;return a},{});
-  const pieData=STATUS_ORDER.filter(s=>counts[s]>0).map(s=>({name:s,value:counts[s]}));
-  const upcoming=tasks.filter(t=>!t.done).slice(0,4);
   const total=apps.length;
-  const successRate=total>0?Math.round((counts.Offer||0)/total*100):0;
-  const stats=[
-    {label:"Total Applications",value:total,         color:C.primary,bg:C.primarySoft},
-    {label:"Interviews",        value:counts.Interview||0,color:C.purple, bg:C.purpleSoft},
-    {label:"Offers",            value:counts.Offer||0,   color:C.orange, bg:C.orangeSoft},
-    {label:"Success Rate",      value:successRate+"%",   color:C.green,  bg:C.greenSoft},
-  ];
+  const interviews=counts.Interview||0;
+  const offers=counts.Offer||0;
+  const openTasks=tasks.filter(t=>!t.done).length;
+  const pieData=STATUS_ORDER.filter(s=>counts[s]>0).map(s=>({name:s,value:counts[s]}));
+  const maxBar=Math.max(...WEEK_BARS.map(w=>w.v),1);
+
+  const timelineItems=apps
+    .filter(a=>a.interviewDate||a.followBy||(a.deadline&&a.status==="Saved"))
+    .flatMap(a=>{
+      const r=[];
+      if(a.interviewDate) r.push({date:a.interviewDate,title:`Interview — ${a.company}`,sub:a.role,company:a.company,kind:"interview"});
+      if(a.followBy&&a.status==="Applied") r.push({date:a.followBy,title:`Follow up — ${a.company}`,sub:a.role,company:a.company,kind:"deadline"});
+      if(a.deadline&&a.status==="Saved") r.push({date:a.deadline,title:`Application due — ${a.company}`,sub:a.role,company:a.company,kind:"deadline"});
+      return r;
+    })
+    .slice(0,5);
+
+  const upcomingTasks=tasks.filter(t=>!t.done).slice(0,4);
+
   return(
-    <div className="fade-up" style={{display:"flex",flexDirection:"column",gap:22}}>
-      {/* welcome banner */}
-      <div style={{background:`linear-gradient(135deg,${C.primary} 0%,${C.blue} 100%)`,borderRadius:20,padding:"28px 32px",color:"#fff",position:"relative",overflow:"hidden"}}>
-        <div style={{position:"absolute",right:-20,top:-20,width:180,height:180,borderRadius:"50%",background:"rgba(255,255,255,.07)"}}/>
-        <div style={{position:"absolute",right:60,bottom:-40,width:120,height:120,borderRadius:"50%",background:"rgba(255,255,255,.05)"}}/>
-        <p style={{fontSize:14,opacity:.8,marginBottom:4,fontWeight:500}}>Welcome back,</p>
-        <h2 style={{fontSize:26,fontWeight:800,letterSpacing:"-0.5px",marginBottom:6}}>Morgan Smith 👋</h2>
-        <p style={{fontSize:13.5,opacity:.75}}>You have {upcoming.length} upcoming tasks this week.</p>
+    <div className="fade-up">
+      {/* greeting */}
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:20}}>
+        <div>
+          <h2 style={{margin:0,fontSize:22,fontWeight:700,letterSpacing:"-0.01em",color:C.ink}}>Hi, here's your week 👋</h2>
+          <p style={{margin:"4px 0 0",color:C.muted,fontSize:13}}>You have {interviews} interview{interviews!==1?"s":""} and {openTasks} task{openTasks!==1?"s":""} coming up.</p>
+        </div>
+        <div style={{display:"flex",gap:10}}>
+          <button className="btn btn-ghost"><Icon name="filter" size={15}/>This week</button>
+        </div>
       </div>
-      {/* stats */}
-      <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:14}}>
-        {stats.map(s=>(
-          <div key={s.label} style={{background:C.cardBg,border:`1px solid ${C.border}`,borderRadius:16,padding:"18px 20px"}}>
-            <div style={{width:38,height:38,borderRadius:10,background:s.bg,display:"flex",alignItems:"center",justifyContent:"center",marginBottom:10}}>
-              <div style={{width:14,height:14,borderRadius:"50%",background:s.color}}/>
-            </div>
-            <div style={{fontSize:30,fontWeight:800,color:s.color,lineHeight:1,letterSpacing:"-1px"}}>{s.value}</div>
-            <div style={{fontSize:12.5,color:C.textSub,fontWeight:500,marginTop:4}}>{s.label}</div>
-          </div>
-        ))}
+
+      {/* stat cards */}
+      <div className="stat-grid">
+        {[
+          {icon:"briefcase",label:"Total Applications",val:total,      delta:"+4 this week",  tone:"primary",up:true},
+          {icon:"briefcase",label:"Interviews",         val:interviews, delta:"+2 this week",  tone:"blue",   up:true},
+          {icon:"check",    label:"Offers",              val:offers,     delta:"Same as last",  tone:"green",  neutral:true},
+          {icon:"clock",    label:"Tasks open",           val:openTasks,  delta:"-3 vs last wk", tone:"amber",  down:true},
+        ].map(s=><StatCard key={s.label} {...s}/>)}
       </div>
-      {/* chart + timeline */}
-      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}}>
+
+      {/* timeline + donut */}
+      <div className="grid-2-1">
         <div className="card">
-          <SectionHdr title="Status Breakdown"/>
-          <div style={{height:190}}>
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={pieData} cx="40%" cy="50%" innerRadius={52} outerRadius={82} paddingAngle={3} dataKey="value">
-                  {pieData.map(e=><Cell key={e.name} fill={PIE_COLORS[e.name]}/>)}
-                </Pie>
-                <Tooltip contentStyle={{borderRadius:10,border:`1px solid ${C.border}`,fontSize:13}}/>
-              </PieChart>
-            </ResponsiveContainer>
+          <div className="card-h">
+            <div>
+              <h3>Upcoming timeline</h3>
+              <div className="card-sub">Next 14 days</div>
+            </div>
           </div>
-          <div style={{display:"flex",flexWrap:"wrap",gap:"6px 14px",marginTop:4}}>
-            {pieData.map(e=>(
-              <div key={e.name} style={{display:"flex",alignItems:"center",gap:6,fontSize:12.5}}>
-                <div style={{width:8,height:8,borderRadius:"50%",background:PIE_COLORS[e.name]}}/>
-                <span style={{color:C.textSub}}>{e.name}</span>
-                <span style={{fontWeight:600,color:C.textH}}>{e.value}</span>
+          {timelineItems.length===0&&<p style={{color:C.muted2,fontSize:13}}>No upcoming deadlines or interviews.</p>}
+          <div className="timeline">
+            {timelineItems.map((t,i)=>{
+              const dotCls=t.kind==="interview"?"":"tl-dot-"+(t.kind==="offer"?"green":"amber");
+              return(
+                <div className="tl-row" key={i}>
+                  <div className="tl-date">{t.date}</div>
+                  <div className="tl-marker">
+                    <div className={`tl-dot ${dotCls}`}/>
+                  </div>
+                  <div className="tl-card">
+                    <Logo company={t.company} size="sm"/>
+                    <div style={{flex:1,minWidth:0}}>
+                      <div className="tl-title">{t.title}</div>
+                      <div className="tl-sub">{t.sub}</div>
+                    </div>
+                    <span className={`pill pill-${t.kind==="interview"?"interview":t.kind==="offer"?"offer":"applied"}`}>
+                      <span className="dot-sm"/>
+                      {t.kind==="interview"?"Interview":t.kind==="offer"?"Decision":"Deadline"}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* pipeline donut (recharts) */}
+        <div className="card">
+          <div className="card-h">
+            <h3>Pipeline breakdown</h3>
+          </div>
+          <div style={{display:"flex",alignItems:"center",gap:20}}>
+            <div style={{position:"relative",width:160,height:160,flexShrink:0}}>
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={pieData} cx="50%" cy="50%" innerRadius={48} outerRadius={72} paddingAngle={2} dataKey="value" startAngle={90} endAngle={-270}>
+                    {pieData.map(e=><Cell key={e.name} fill={STAGE_META[e.name].color}/>)}
+                  </Pie>
+                  <Tooltip contentStyle={{borderRadius:10,border:`1px solid ${C.border}`,fontSize:12,fontFamily:"DM Sans,sans-serif"}}/>
+                </PieChart>
+              </ResponsiveContainer>
+              <div style={{position:"absolute",inset:0,display:"grid",placeItems:"center",pointerEvents:"none"}}>
+                <div style={{textAlign:"center"}}>
+                  <div style={{fontSize:26,fontWeight:700,letterSpacing:"-0.02em",color:C.ink}}>{total}</div>
+                  <div style={{fontSize:11,color:C.muted,fontWeight:500}}>Total</div>
+                </div>
+              </div>
+            </div>
+            <div style={{flex:1,display:"flex",flexDirection:"column",gap:8}}>
+              {pieData.map(d=>(
+                <div key={d.name} style={{display:"flex",alignItems:"center",gap:8,fontSize:13}}>
+                  <span style={{width:10,height:10,borderRadius:3,background:STAGE_META[d.name].color,flexShrink:0}}/>
+                  <span style={{flex:1,color:C.ink2}}>{d.name}</span>
+                  <span style={{fontWeight:600,color:C.ink}}>{d.value}</span>
+                  <span style={{color:C.muted,fontSize:11,width:32,textAlign:"right"}}>{total?Math.round(d.value/total*100):0}%</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* tasks + activity */}
+      <div className="grid-2-1">
+        <div className="card">
+          <div className="card-h">
+            <div>
+              <h3>Today's tasks</h3>
+              <div className="card-sub">{openTasks} remaining</div>
+            </div>
+          </div>
+          {upcomingTasks.length===0&&<p style={{color:C.muted2,fontSize:13}}>No upcoming tasks — you're all caught up!</p>}
+          {upcomingTasks.map(t=>(
+            <div key={t.id} style={{display:"flex",alignItems:"center",gap:12,padding:"12px 0",borderBottom:`1px solid ${C.borderSoft}`}}>
+              <div style={{width:18,height:18,borderRadius:6,border:`1.5px solid #C9CDDB`,display:"grid",placeItems:"center",flexShrink:0}}/>
+              <div style={{flex:1,minWidth:0}}>
+                <div style={{fontWeight:500,fontSize:13,color:C.ink2,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{t.title}</div>
+                <div style={{fontSize:12,color:C.muted,marginTop:2,display:"flex",alignItems:"center",gap:6}}>
+                  <Icon name="clock" size={11} color={C.muted}/> {t.due}
+                  {t.company&&<><span style={{width:3,height:3,background:C.muted2,borderRadius:"50%"}}/><Logo company={t.company} size="sm"/>{t.company}</>}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="card">
+          <div className="card-h">
+            <div>
+              <h3>Apply activity</h3>
+              <div className="card-sub">Last 6 weeks</div>
+            </div>
+          </div>
+          <div className="bars">
+            {WEEK_BARS.map((w,i)=>(
+              <div className="bar-col" key={i}>
+                <div className="bar-outer" style={{height:80}}>
+                  <span className="bar-inner" style={{height:(w.v/maxBar)*80}}/>
+                </div>
+                <div className="bar-lbl">{w.l}</div>
               </div>
             ))}
           </div>
-        </div>
-        <div className="card">
-          <SectionHdr title="Recent Activity"/>
-          {ACTIVITY.map((item,i)=>(
-            <div key={item.id} style={{display:"flex",gap:12}}>
-              <div style={{display:"flex",flexDirection:"column",alignItems:"center"}}>
-                <div style={{width:9,height:9,borderRadius:"50%",background:item.color,flexShrink:0,marginTop:4}}/>
-                {i<ACTIVITY.length-1&&<div style={{width:1,background:C.border,flex:1,minHeight:18,margin:"3px auto"}}/>}
-              </div>
-              <div style={{paddingBottom:14}}>
-                <div style={{fontSize:13.5,fontWeight:600,color:C.textH}}>{item.text}</div>
-                <div style={{fontSize:12,color:C.textSub,marginTop:1}}>{item.sub} · {item.date}</div>
-              </div>
+          <div style={{marginTop:14,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+            <div>
+              <div style={{fontSize:11,color:C.muted,fontWeight:500}}>Average / week</div>
+              <div style={{fontSize:22,fontWeight:700,letterSpacing:"-0.02em",color:C.ink}}>{(WEEK_BARS.reduce((a,b)=>a+b.v,0)/WEEK_BARS.length).toFixed(1)}</div>
             </div>
-          ))}
-        </div>
-      </div>
-      {/* upcoming tasks */}
-      <div className="card">
-        <SectionHdr title="Upcoming Tasks"/>
-        {upcoming.length===0&&<p style={{color:C.textHint,fontSize:13}}>No upcoming tasks — you're all caught up!</p>}
-        <div style={{display:"grid",gridTemplateColumns:"repeat(2,1fr)",gap:10}}>
-          {upcoming.map(t=>(
-            <div key={t.id} style={{display:"flex",alignItems:"center",gap:12,padding:"12px 14px",background:C.pageBg,borderRadius:12,border:`1px solid ${C.border}`}}>
-              <Logo company={t.company} size={36}/>
-              <div style={{flex:1,minWidth:0}}>
-                <div style={{fontSize:13.5,fontWeight:600,color:C.textH,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{t.title}</div>
-                <div style={{fontSize:12,color:C.textSub,marginTop:1,display:"flex",alignItems:"center",gap:4}}><CalIc c={C.orange} s={12}/>{t.due}</div>
-              </div>
-            </div>
-          ))}
+            <span className="stat-delta delta-up"><Icon name="arrow-up" size={12} color={C.green}/> 18% vs last period</span>
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-/* ─────────────────────────────────────────
-   APPLICATIONS PAGE
-───────────────────────────────────────── */
+function StatCard({icon,tone,label,val,delta,up,down,neutral}){
+  const tones={
+    primary:[C.primary,C.primarySoft],
+    blue:   [C.blue,   C.blueSoft],
+    green:  [C.green,  C.greenSoft],
+    amber:  [C.amber,  C.amberSoft],
+  };
+  const [fg,bg]=tones[tone]||tones.primary;
+  return(
+    <div className="stat-card">
+      <div className="stat-ic" style={{background:bg,color:fg}}><Icon name={icon} size={18} color={fg}/></div>
+      <div className="stat-label">{label}</div>
+      <div className="stat-val" style={{color:fg}}>{val}</div>
+      <span className={`stat-delta ${up?"delta-up":down?"delta-down":"delta-neutral"}`}>
+        {up&&<Icon name="arrow-up" size={11} color={C.green}/>}
+        {down&&<Icon name="arrow-down" size={11} color={C.red}/>}
+        {delta}
+      </span>
+    </div>
+  );
+}
+
+/* ─── KANBAN VIEW ─── */
+function KanbanView({apps,onCardClick,onAdd}){
+  return(
+    <div className="kanban">
+      {STATUS_ORDER.map(status=>{
+        const col=apps.filter(a=>a.status===status);
+        const meta=STAGE_META[status];
+        return(
+          <div className="kanban-col" key={status}>
+            <div className="kanban-h">
+              <div className="kanban-title">
+                <span className="col-dot" style={{background:meta.color}}/>
+                {status}
+              </div>
+              <span className="kanban-count">{col.length}</span>
+            </div>
+            {col.map(app=>(
+              <div className="kb-card" key={app.id} onClick={()=>onCardClick(app)}>
+                <div className="kb-top">
+                  <Logo company={app.company} size="sm"/>
+                  <div className="kb-info">
+                    <div className="kb-company">{app.company}</div>
+                    <div className="kb-role">{app.role}</div>
+                  </div>
+                </div>
+                <div className="kb-foot">
+                  {app.appliedOn&&<span style={{display:"flex",alignItems:"center",gap:4}}><Icon name="calendar" size={11} color={C.muted}/>Applied {app.appliedOn}</span>}
+                  {app.followBy&&!app.appliedOn&&<span style={{display:"flex",alignItems:"center",gap:4}}><Icon name="clock" size={11} color={C.amber}/>Due {app.followBy}</span>}
+                  {app.interviewDate&&<span style={{display:"flex",alignItems:"center",gap:4}}><Icon name="briefcase" size={11} color={C.primary}/>{app.interviewDate}</span>}
+                </div>
+              </div>
+            ))}
+            <button className="add-card" onClick={onAdd}>
+              <Icon name="plus" size={13} color="currentColor"/> Add
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ─── TABLE VIEW ─── */
+function TableView({apps,onRowClick,filterStatus,setFilterStatus}){
+  const filtered=filterStatus==="All"?apps:apps.filter(a=>a.status===filterStatus);
+  return(
+    <div>
+      <div style={{display:"flex",gap:8,marginBottom:14,flexWrap:"wrap"}}>
+        {["All",...STATUS_ORDER].map(s=>{
+          const cnt=s==="All"?apps.length:apps.filter(a=>a.status===s).length;
+          return(
+            <button key={s} className={`fc ${filterStatus===s?"fc-on":""}`} onClick={()=>setFilterStatus(s)}>
+              {s} <span className="chip-n">{cnt}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="card" style={{padding:0,overflow:"hidden"}}>
+        <div style={{overflowX:"auto"}}>
+          <table className="data-table">
+            <thead><tr>
+              <th style={{paddingLeft:20,width:36}}><input type="checkbox"/></th>
+              <th>Company / Role</th><th>Stage</th><th>Applied</th>
+              <th>Follow up</th><th>Interview</th><th>Source</th><th style={{width:50}}/>
+            </tr></thead>
+            <tbody>
+              {filtered.map(app=>(
+                <tr key={app.id} onClick={()=>onRowClick(app)}>
+                  <td style={{paddingLeft:20}} onClick={e=>e.stopPropagation()}><input type="checkbox"/></td>
+                  <td>
+                    <div style={{display:"flex",alignItems:"center",gap:10}}>
+                      <Logo company={app.company} size="sm"/>
+                      <div>
+                        <div style={{fontWeight:600,color:C.ink,fontSize:13}}>{app.company}</div>
+                        <div style={{fontSize:12,color:C.muted}}>{app.role}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td><StagePill status={app.status}/></td>
+                  <td style={{color:C.muted}}>{app.appliedOn||"—"}</td>
+                  <td style={{color:app.followBy?C.amber:C.muted2}}>{app.followBy||"—"}</td>
+                  <td style={{color:app.interviewDate?C.primary:C.muted2}}>{app.interviewDate||"—"}</td>
+                  <td style={{color:C.muted}}>{app.source}</td>
+                  <td onClick={e=>e.stopPropagation()}><button className="menu-btn"><Icon name="more" size={16}/></button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginTop:14,color:C.muted,fontSize:12}}>
+        <span>Showing {filtered.length} of {apps.length}</span>
+      </div>
+    </div>
+  );
+}
+
+/* ─── APPLICATIONS PAGE ─── */
 function ApplicationsPage({apps,setApps,showToast}){
   const [search,setSearch]=useState("");
   const [view,setView]=useState("kanban");
+  const [filterStatus,setFilterStatus]=useState("All");
   const [selApp,setSelApp]=useState(null);
   const [showAdd,setShowAdd]=useState(false);
   const [editApp,setEditApp]=useState(null);
@@ -570,8 +871,7 @@ function ApplicationsPage({apps,setApps,showToast}){
 
   const addApp=form=>{
     const now=new Date().toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
-    const app={id:Date.now(),...form,lastUpdated:now};
-    setApps(p=>[app,...p]);
+    setApps(p=>[{id:Date.now(),...form,lastUpdated:now},...p]);
     showToast(`${form.company} added to ${form.status}!`);
     setShowAdd(false);
   };
@@ -596,84 +896,34 @@ function ApplicationsPage({apps,setApps,showToast}){
   return(
     <div className="fade-up">
       {/* toolbar */}
-      <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:20}}>
-        <div style={{flex:1}}><SearchBar value={search} onChange={e=>setSearch(e.target.value)}/></div>
-        <div style={{display:"flex",background:C.cardBg,border:`1px solid ${C.border}`,borderRadius:10,padding:3,gap:2}}>
-          {[["kanban","Kanban",<KanbanIc/>],["table","Table",<TableIc/>]].map(([id,label,icon])=>(
-            <button key={id} className="view-btn" onClick={()=>setView(id)} style={{background:view===id?C.primary:"transparent",color:view===id?"#fff":C.textSub}}>
-              {icon}{label}
-            </button>
-          ))}
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:18,gap:12,flexWrap:"wrap"}}>
+        <div>
+          <h2 style={{margin:0,fontSize:22,fontWeight:700,letterSpacing:"-0.01em",color:C.ink}}>Applications</h2>
+          <p style={{margin:"4px 0 0",color:C.muted,fontSize:13}}>{apps.length} total · manage your pipeline</p>
         </div>
-        <button className="btn-primary" onClick={()=>setShowAdd(true)}><PlusIc/>Add Application</button>
+        <div style={{display:"flex",alignItems:"center",gap:10}}>
+          <div style={{position:"relative"}}>
+            <div style={{position:"absolute",left:10,top:"50%",transform:"translateY(-50%)",pointerEvents:"none"}}>
+              <Icon name="search" size={14} color={C.muted2}/>
+            </div>
+            <input className="input-field" style={{paddingLeft:32,width:220,fontSize:13}} value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search…"/>
+          </div>
+          <div className="tabs">
+            <button className={`tab ${view==="kanban"?"active":""}`} onClick={()=>setView("kanban")}>
+              <Icon name="dashboard" size={14}/>Kanban
+            </button>
+            <button className={`tab ${view==="table"?"active":""}`} onClick={()=>setView("table")}>
+              <Icon name="apps" size={14}/>Table
+            </button>
+          </div>
+          <button className="btn btn-ghost"><Icon name="filter" size={15}/>Filter</button>
+          <button className="btn btn-primary" onClick={()=>setShowAdd(true)}><Icon name="plus" size={15}/>New application</button>
+        </div>
       </div>
 
-      {/* KANBAN */}
-      {view==="kanban"&&(
-        <div style={{display:"grid",gridTemplateColumns:"repeat(5,1fr)",gap:12,alignItems:"start"}}>
-          {STATUS_ORDER.map(status=>{
-            const cfg=STATUS_CFG[status];
-            const col=filtered.filter(a=>a.status===status);
-            return(
-              <div key={status}>
-                <div style={{display:"flex",alignItems:"center",gap:7,marginBottom:10,padding:"0 2px"}}>
-                  <div style={{width:8,height:8,borderRadius:"50%",background:cfg.dot}}/>
-                  <span style={{fontSize:13,fontWeight:700,color:C.textH}}>{status}</span>
-                  <span style={{fontSize:12,background:C.border,color:C.textSub,borderRadius:10,padding:"1px 7px",fontWeight:600,marginLeft:"auto"}}>{col.length}</span>
-                </div>
-                {col.map(app=>(
-                  <div key={app.id} className="kanban-card" onClick={()=>setSelApp(app)}>
-                    <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8}}>
-                      <Logo company={app.company} size={28}/>
-                      <div style={{minWidth:0}}>
-                        <div style={{fontSize:13,fontWeight:700,color:C.textH,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{app.company}</div>
-                        <div style={{fontSize:11,color:C.textSub,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{app.role}</div>
-                      </div>
-                    </div>
-                    {app.appliedOn&&<div style={{fontSize:11,color:C.textSub,display:"flex",alignItems:"center",gap:4}}><CalChk c={C.green} s={11}/>{app.appliedOn}</div>}
-                    {app.followBy&&<div style={{fontSize:11,color:C.orange,display:"flex",alignItems:"center",gap:4,marginTop:3}}><CalIc c={C.orange} s={11}/>{app.followBy}</div>}
-                    {app.interviewDate&&<div style={{fontSize:11,color:C.purple,display:"flex",alignItems:"center",gap:4,marginTop:3}}><UsersIc c={C.purple} s={11}/>{app.interviewDate}</div>}
-                  </div>
-                ))}
-                <button onClick={()=>setShowAdd(true)} style={{width:"100%",background:"none",border:`1.5px dashed ${C.border}`,borderRadius:12,padding:"9px",fontSize:12.5,color:C.textHint,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:5,marginTop:4,transition:"all .15s"}}
-                  onMouseEnter={e=>{e.currentTarget.style.borderColor=C.primary;e.currentTarget.style.color=C.primary;}}
-                  onMouseLeave={e=>{e.currentTarget.style.borderColor=C.border;e.currentTarget.style.color=C.textHint;}}>
-                  <PlusIc c="currentColor" s={14}/> Add
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {view==="kanban"&&<KanbanView apps={filtered} onCardClick={setSelApp} onAdd={()=>setShowAdd(true)}/>}
+      {view==="table"&&<TableView apps={filtered} onRowClick={setSelApp} filterStatus={filterStatus} setFilterStatus={setFilterStatus}/>}
 
-      {/* TABLE */}
-      {view==="table"&&(
-        <div className="card" style={{padding:0,overflow:"hidden"}}>
-          <div style={{overflowX:"auto"}}>
-            <table className="dt">
-              <thead><tr>
-                <th style={{width:200}}>Company</th><th>Role</th><th>Status</th>
-                <th>Applied</th><th>Follow Up</th><th>Interview</th><th>Source</th>
-              </tr></thead>
-              <tbody>
-                {filtered.map(app=>(
-                  <tr key={app.id} onClick={()=>setSelApp(app)}>
-                    <td><div style={{display:"flex",alignItems:"center",gap:10}}><Logo company={app.company} size={28}/><span style={{fontWeight:600,color:C.textH}}>{app.company}</span></div></td>
-                    <td style={{color:C.textSub}}>{app.role}</td>
-                    <td><Badge status={app.status}/></td>
-                    <td style={{color:C.textSub}}>{app.appliedOn||"—"}</td>
-                    <td style={{color:app.followBy?C.orange:C.textHint}}>{app.followBy||"—"}</td>
-                    <td style={{color:app.interviewDate?C.purple:C.textHint}}>{app.interviewDate||"—"}</td>
-                    <td style={{color:C.textSub}}>{app.source}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* modals & panels */}
       {showAdd&&<AppForm title="Add Application" onSave={addApp} onClose={()=>setShowAdd(false)}/>}
       {editApp&&<AppForm title="Edit Application" initial={editApp} onSave={saveEdit} onClose={()=>setEditApp(null)}/>}
       {deleteId&&<Confirm message="This will permanently remove the application." onConfirm={confirmDelete} onCancel={()=>setDeleteId(null)}/>}
@@ -690,26 +940,23 @@ function ApplicationsPage({apps,setApps,showToast}){
   );
 }
 
-/* ─────────────────────────────────────────
-   TASKS PAGE
-───────────────────────────────────────── */
+/* ─── TASKS PAGE ─── */
 function TasksPage({tasks,setTasks,showToast}){
   const [search,setSearch]=useState("");
   const [showAdd,setShowAdd]=useState(false);
   const [editTask,setEditTask]=useState(null);
   const [deleteId,setDeleteId]=useState(null);
-  const [expandedTask,setExpandedTask]=useState(null);
 
-  const f=t=>t.title.toLowerCase().includes(search.toLowerCase())||t.company.toLowerCase().includes(search.toLowerCase());
-  const filtered=tasks.filter(f);
-  const todayTasks=filtered.filter(t=>!t.done&&t.due==="May 10, 2025");
-  const upcoming  =filtered.filter(t=>!t.done&&t.due!=="May 10, 2025");
-  const done      =filtered.filter(t=>t.done);
+  const flt=t=>t.title.toLowerCase().includes(search.toLowerCase())||t.company.toLowerCase().includes(search.toLowerCase());
+  const filtered=tasks.filter(flt);
+  const pending=filtered.filter(t=>!t.done);
+  const done=filtered.filter(t=>t.done);
+  const pct=tasks.length?Math.round(tasks.filter(t=>t.done).length/tasks.length*100):0;
 
   const toggle=id=>{
     const task=tasks.find(t=>t.id===id);
     setTasks(p=>p.map(t=>t.id===id?{...t,done:!t.done}:t));
-    if(!task.done) showToast(`"${task.title}" marked as completed!`);
+    if(!task.done) showToast(`"${task.title}" marked complete!`);
   };
   const addTask=form=>{
     setTasks(p=>[{id:Date.now(),...form,done:false},...p]);
@@ -728,62 +975,106 @@ function TasksPage({tasks,setTasks,showToast}){
     setDeleteId(null);
   };
 
-  const TaskRow=({task})=>{
-    const subIcon=task.done?<CalChk c={C.green} s={13}/>:task.type==="calendar"?<CalIc c={C.orange} s={13}/>:<UsersIc c={C.purple} s={13}/>;
-    const isExpanded=expandedTask===task.id;
-    return(
-      <div className="task-row" style={{flexDirection:"column",alignItems:"stretch",cursor:"default"}}>
-        <div style={{display:"flex",alignItems:"center",gap:12}}>
-          <Logo company={task.company} size={38}/>
-          <div style={{flex:1,minWidth:0,cursor:"pointer"}} onClick={()=>setExpandedTask(isExpanded?null:task.id)}>
-            <div style={{fontSize:14,fontWeight:600,color:C.textH,marginBottom:2,textDecoration:task.done?"line-through":""}}>{task.title}</div>
-            <div style={{fontSize:12.5,color:C.textSub,marginBottom:4}}>{task.role}</div>
-            <div style={{display:"flex",alignItems:"center",gap:5,fontSize:12,color:C.textSub}}>{subIcon}{task.due}</div>
-          </div>
-          <div style={{display:"flex",alignItems:"center",gap:6}}>
-            <button className="btn-ghost" style={{padding:"5px 9px"}} onClick={()=>setEditTask(task)}><EditIc s={14}/></button>
-            <button className="btn-danger" style={{padding:"5px 9px"}} onClick={()=>setDeleteId(task.id)}><TrashIc s={14}/></button>
-            <div onClick={()=>toggle(task.id)} style={{width:24,height:24,borderRadius:"50%",background:task.done?C.green:"transparent",border:`2px solid ${task.done?C.green:C.border}`,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,transition:"all .15s"}}>
-              {task.done&&<CheckIc/>}
-            </div>
-          </div>
+  const TaskCard=({task})=>(
+    <div className={`task-card ${task.done?"done-card":""}`}>
+      <div className={`chk ${task.done?"chk-done":""}`} style={{width:20,height:20}} onClick={()=>toggle(task.id)}>
+        {task.done&&<Icon name="check" size={12} color="#fff"/>}
+      </div>
+      <div style={{flex:1,minWidth:0}}>
+        <div className="t-title">{task.title}</div>
+        <div className="t-sub">
+          <span style={{display:"inline-flex",alignItems:"center",gap:4}}><Icon name="clock" size={12} color={C.muted}/>{task.due}</span>
+          {task.company&&<><span style={{width:3,height:3,background:C.muted2,borderRadius:"50%"}}/><Logo company={task.company} size="sm"/>{task.company}</>}
         </div>
-        {isExpanded&&task.notes&&(
-          <div style={{marginTop:12,paddingTop:12,borderTop:`1px solid ${C.border}`,fontSize:13,color:C.textB,lineHeight:1.7}}>
-            {task.notes}
-          </div>
-        )}
       </div>
-    );
-  };
+      <div style={{display:"flex",alignItems:"center",gap:6}}>
+        <button className="menu-btn" onClick={()=>setEditTask(task)} title="Edit"><Icon name="edit" size={14}/></button>
+        <button className="menu-btn" onClick={()=>setDeleteId(task.id)} title="Delete" style={{color:C.red}}><Icon name="trash" size={14}/></button>
+      </div>
+    </div>
+  );
 
-  const Section=({label,count,dotColor,items})=>(
-    <div style={{marginBottom:24}}>
-      <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:12}}>
-        <div style={{width:9,height:9,borderRadius:"50%",background:dotColor}}/>
-        <span style={{fontSize:14,fontWeight:700,color:C.textH}}>{label}</span>
-        <span style={{fontSize:12,background:C.border,color:C.textSub,borderRadius:10,padding:"1px 8px",fontWeight:600}}>{count}</span>
+  const Group=({label,items,dotColor})=>(
+    <div className="task-group">
+      <div className="tg-h" style={{display:"flex",alignItems:"center",gap:8}}>
+        <span style={{width:8,height:8,borderRadius:"50%",background:dotColor}}/>
+        {label} · {items.length}
       </div>
-      {items.length===0&&<p style={{fontSize:13,color:C.textHint,paddingLeft:4}}>None here.</p>}
-      {items.map(t=><TaskRow key={t.id} task={t}/>)}
+      {items.length===0&&<p style={{fontSize:13,color:C.muted2,paddingLeft:4}}>None here.</p>}
+      {items.map(t=><TaskCard key={t.id} task={t}/>)}
     </div>
   );
 
   return(
     <div className="fade-up">
-      <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:20}}>
-        <div style={{flex:1}}><SearchBar value={search} onChange={e=>setSearch(e.target.value)}/></div>
-        <button className="btn-primary" onClick={()=>setShowAdd(true)}><PlusIc/>Add Task</button>
-      </div>
-      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:20}}>
+      <div style={{display:"flex",alignItems:"flex-end",justifyContent:"space-between",marginBottom:20,gap:16,flexWrap:"wrap"}}>
         <div>
-          {todayTasks.length>0&&<Section label="Today" count={todayTasks.length} dotColor={C.red} items={todayTasks}/>}
-          <Section label="Upcoming" count={upcoming.length} dotColor={C.primary} items={upcoming}/>
+          <h2 style={{margin:0,fontSize:22,fontWeight:700,letterSpacing:"-0.01em",color:C.ink}}>Tasks</h2>
+          <p style={{margin:"4px 0 0",color:C.muted,fontSize:13}}>Stay on top of follow-ups, prep work and deadlines.</p>
         </div>
-        <div>
-          <Section label="Completed" count={done.length} dotColor={C.green} items={done}/>
+        <div style={{display:"flex",alignItems:"center",gap:10}}>
+          <div style={{position:"relative"}}>
+            <div style={{position:"absolute",left:10,top:"50%",transform:"translateY(-50%)",pointerEvents:"none"}}>
+              <Icon name="search" size={14} color={C.muted2}/>
+            </div>
+            <input className="input-field" style={{paddingLeft:32,width:200,fontSize:13}} value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search tasks…"/>
+          </div>
+          <button className="btn btn-primary" onClick={()=>setShowAdd(true)}><Icon name="plus" size={15}/>New task</button>
         </div>
       </div>
+
+      <div className="grid-2-1" style={{marginTop:0}}>
+        <div>
+          <Group label="Pending" items={pending} dotColor={C.primary}/>
+          <Group label="Completed" items={done} dotColor={C.green}/>
+        </div>
+
+        {/* side rail */}
+        <div style={{display:"flex",flexDirection:"column",gap:16}}>
+          <div className="card">
+            <div className="card-h"><h3>This week</h3></div>
+            <div style={{display:"flex",alignItems:"baseline",gap:8}}>
+              <span style={{fontSize:32,fontWeight:700,letterSpacing:"-0.02em",color:C.ink}}>{tasks.filter(t=>t.done).length}</span>
+              <span style={{color:C.muted,fontSize:14}}>/ {tasks.length} tasks done</span>
+            </div>
+            <div className="progress" style={{marginTop:10}}>
+              <span style={{width:pct+"%"}}/>
+            </div>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginTop:16}}>
+              {[
+                ["Pending",  tasks.filter(t=>!t.done).length],
+                ["Due today",tasks.filter(t=>!t.done&&t.type==="calendar").length],
+                ["Interviews",tasks.filter(t=>!t.done&&t.type==="person").length],
+                ["Completed",tasks.filter(t=>t.done).length],
+              ].map(([lbl,v])=>(
+                <div key={lbl} style={{background:C.bg2,border:`1px solid ${C.borderSoft}`,borderRadius:10,padding:"10px 12px"}}>
+                  <div style={{fontSize:11,color:C.muted,fontWeight:500,whiteSpace:"nowrap"}}>{lbl}</div>
+                  <div style={{fontSize:20,fontWeight:700,letterSpacing:"-0.02em",marginTop:2,color:C.ink}}>{v}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="card">
+            <div className="card-h"><h3>Quick add</h3></div>
+            <div style={{display:"flex",flexDirection:"column",gap:10}}>
+              <input type="text" placeholder="Task title…" className="input-field" style={{background:C.bg2}}
+                onKeyDown={e=>{
+                  if(e.key==="Enter"&&e.target.value.trim()){
+                    setTasks(p=>[{id:Date.now(),title:e.target.value.trim(),company:"",role:"",due:"",notes:"",type:"calendar",done:false},...p]);
+                    showToast("Task added!");
+                    e.target.value="";
+                  }
+                }}
+              />
+              <button className="btn btn-primary" style={{justifyContent:"center"}} onClick={()=>setShowAdd(true)}>
+                <Icon name="plus" size={14}/>Add task
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {showAdd&&<TaskForm title="Add Task" onSave={addTask} onClose={()=>setShowAdd(false)}/>}
       {editTask&&<TaskForm title="Edit Task" initial={editTask} onSave={saveEdit} onClose={()=>setEditTask(null)}/>}
       {deleteId&&<Confirm message="This will permanently remove the task." onConfirm={confirmDelete} onCancel={()=>setDeleteId(null)}/>}
@@ -791,65 +1082,60 @@ function TasksPage({tasks,setTasks,showToast}){
   );
 }
 
-/* ─────────────────────────────────────────
-   PROFILE PAGE
-───────────────────────────────────────── */
+/* ─── PROFILE PAGE ─── */
 function ProfilePage(){
   const [resumes,setResumes]=useState(()=>load("af_resumes",SEED_RESUMES));
   useEffect(()=>save("af_resumes",resumes),[resumes]);
-
   const setActive=id=>setResumes(p=>p.map(r=>({...r,active:r.id===id})));
 
   return(
     <div className="fade-up" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:20,alignItems:"start"}}>
-      {/* profile card */}
       <div className="card" style={{gridColumn:"span 2",display:"flex",alignItems:"center",gap:20}}>
-        <div style={{width:72,height:72,borderRadius:"50%",background:`linear-gradient(135deg,${C.primary},${C.blue})`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:24,fontWeight:800,color:"#fff",flexShrink:0}}>MS</div>
+        <div style={{width:72,height:72,borderRadius:"50%",background:`linear-gradient(135deg,${C.primary},${C.blue})`,display:"grid",placeItems:"center",fontSize:24,fontWeight:800,color:"#fff",flexShrink:0}}>MS</div>
         <div style={{flex:1}}>
-          <div style={{fontSize:22,fontWeight:800,color:C.textH,letterSpacing:"-0.4px",marginBottom:3}}>Morgan Smith</div>
-          <div style={{fontSize:14,color:C.textSub}}>morgan@email.com · UCLA · Class of 2025</div>
+          <div style={{fontSize:22,fontWeight:700,color:C.ink,letterSpacing:"-0.4px",marginBottom:3}}>Morgan Smith</div>
+          <div style={{fontSize:14,color:C.muted}}>morgan@email.com · UCLA · Class of 2025</div>
         </div>
-        <button className="btn-outline"><EditIc/>Edit Profile</button>
+        <button className="btn btn-ghost"><Icon name="edit" size={14}/>Edit Profile</button>
       </div>
 
-      {/* resume versions */}
       <div className="card">
-        <SectionHdr title="Resume Versions" action={
-          <label className="btn-primary" style={{padding:"6px 13px",fontSize:12,cursor:"pointer"}}>
-            <UploadIc c="#fff" s={13}/> Upload
+        <div className="card-h">
+          <h3>Resume Versions</h3>
+          <label className="btn btn-primary" style={{padding:"6px 13px",fontSize:12,cursor:"pointer"}}>
+            <Icon name="upload" size={13} color="#fff"/>Upload
             <input type="file" accept=".pdf,.doc,.docx" style={{display:"none"}} onChange={e=>{
               const file=e.target.files?.[0];if(!file)return;
-              const newR={id:Date.now(),name:file.name.replace(/\.[^.]+$/,""),version:`v${resumes.length+1}`,date:new Date().toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}),tags:["New"],active:false};
-              setResumes(p=>[...p,newR]);
+              setResumes(p=>[...p,{id:Date.now(),name:file.name.replace(/\.[^.]+$/,""),version:`v${p.length+1}`,date:new Date().toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}),tags:["New"],active:false}]);
             }}/>
           </label>
-        }/>
+        </div>
         {resumes.map(r=>(
-          <div key={r.id} style={{display:"flex",alignItems:"center",gap:12,padding:"10px 12px",borderRadius:11,marginBottom:8,background:r.active?C.primarySoft:C.pageBg,border:`1px solid ${r.active?C.primary+"44":C.border}`}}>
-            <div style={{width:36,height:44,borderRadius:7,background:r.active?C.primary:C.border,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
-              <FileIc c={r.active?"#fff":C.textSub} s={16}/>
+          <div key={r.id} style={{display:"flex",alignItems:"center",gap:12,padding:"10px 12px",borderRadius:11,marginBottom:8,background:r.active?C.primarySoft:C.bg2,border:`1px solid ${r.active?C.primary+"44":C.border}`}}>
+            <div style={{width:36,height:44,borderRadius:7,background:r.active?C.primary:C.border,display:"grid",placeItems:"center",flexShrink:0}}>
+              <Icon name="file" size={16} color={r.active?"#fff":C.muted}/>
             </div>
             <div style={{flex:1}}>
-              <div style={{fontSize:13.5,fontWeight:600,color:C.textH}}>{r.name}</div>
-              <div style={{fontSize:12,color:C.textSub,marginTop:1}}>{r.version} · {r.date}</div>
+              <div style={{fontSize:13,fontWeight:600,color:C.ink}}>{r.name}</div>
+              <div style={{fontSize:12,color:C.muted,marginTop:1}}>{r.version} · {r.date}</div>
               <div style={{display:"flex",gap:4,marginTop:5,flexWrap:"wrap"}}>
-                {r.tags.map(tag=><span key={tag} style={{fontSize:10.5,background:r.active?C.primary+"22":C.border,color:r.active?C.primaryDark:C.textSub,borderRadius:6,padding:"2px 7px",fontWeight:500}}>{tag}</span>)}
+                {r.tags.map(tag=><span key={tag} style={{fontSize:10,background:r.active?C.primary+"22":C.border,color:r.active?C.primaryDeep:C.muted,borderRadius:6,padding:"2px 7px",fontWeight:500}}>{tag}</span>)}
               </div>
             </div>
             {r.active
               ?<span style={{fontSize:11,background:C.primary,color:"#fff",borderRadius:6,padding:"3px 8px",fontWeight:600,flexShrink:0}}>Active</span>
-              :<button className="btn-ghost" style={{padding:"4px 10px",fontSize:12}} onClick={()=>setActive(r.id)}>Set active</button>}
+              :<button className="btn btn-ghost" style={{padding:"4px 10px",fontSize:12}} onClick={()=>setActive(r.id)}>Set active</button>
+            }
           </div>
         ))}
       </div>
 
-      {/* settings */}
       <div className="card">
-        <SectionHdr title="Account Settings"/>
+        <div className="card-h"><h3>Account Settings</h3></div>
         {["Notification Preferences","Import Data from Spreadsheet","Export All Data","Connected Accounts","Privacy Settings","Sign Out"].map(item=>(
-          <div key={item} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"12px 4px",borderBottom:`1px solid ${C.border}`,cursor:"pointer"}}>
-            <span style={{fontSize:14,color:item==="Sign Out"?C.red:C.textH,fontWeight:item==="Sign Out"?600:400}}>{item}</span>
-            {item!=="Sign Out"&&<ChevRt/>}
+          <div key={item} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"12px 4px",borderBottom:`1px solid ${C.borderSoft}`,cursor:"pointer"}}>
+            <span style={{fontSize:14,color:item==="Sign Out"?C.red:C.ink,fontWeight:item==="Sign Out"?600:400}}>{item}</span>
+            {item!=="Sign Out"&&<Icon name="arrow-down" size={14} color={C.muted}/>}
           </div>
         ))}
       </div>
@@ -857,93 +1143,110 @@ function ProfilePage(){
   );
 }
 
-/* ─────────────────────────────────────────
-   SIDEBAR
-───────────────────────────────────────── */
-function Sidebar({active,onChange,apps}){
+/* ─── SIDEBAR ─── */
+function Sidebar({active,onChange,apps,tasks}){
   const nav=[
-    {id:"dashboard",   label:"Dashboard",   icon:({c})=><HomeIc c={c} s={17}/>},
-    {id:"applications",label:"Applications",icon:({c})=><FolderIc c={c} s={17}/>},
-    {id:"tasks",       label:"Tasks",       icon:({c})=><ListIc c={c} s={17}/>},
-    {id:"profile",     label:"Profile",     icon:({c})=><UserIc c={c} s={17}/>},
-    {id:"settings",    label:"Settings",    icon:({c})=><SettingsIc c={c} s={17}/>},
+    {id:"dashboard",   label:"Dashboard",   icon:"dashboard"},
+    {id:"applications",label:"Applications",icon:"apps",     badge:apps.length},
+    {id:"tasks",       label:"Tasks",       icon:"tasks",    badge:tasks.filter(t=>!t.done).length},
+    {id:"profile",     label:"Profile",     icon:"user"},
+    {id:"settings",    label:"Settings",    icon:"settings"},
   ];
+  const activeNav=active==="table"?"applications":active;
   return(
-    <div style={{width:220,flexShrink:0,background:C.sidebarBg,borderRight:`1px solid ${C.border}`,display:"flex",flexDirection:"column",height:"100vh",position:"sticky",top:0,padding:"20px 12px",overflowY:"auto"}}>
-      <div style={{display:"flex",alignItems:"center",gap:10,padding:"6px 8px",marginBottom:28}}>
-        <div style={{width:32,height:32,borderRadius:9,background:`linear-gradient(135deg,${C.primary},${C.blue})`,display:"flex",alignItems:"center",justifyContent:"center",color:"#fff",fontWeight:800,fontSize:15,flexShrink:0}}>A</div>
-        <span style={{fontSize:17,fontWeight:800,color:C.textH,letterSpacing:"-0.4px"}}>ApplyFlow</span>
+    <aside className="sidebar">
+      <div className="brand">
+        <div className="brand-mark">A</div>
+        <div className="brand-name">ApplyFlow</div>
       </div>
-      <div style={{background:C.primarySoft,borderRadius:12,padding:"12px 14px",marginBottom:22}}>
-        <div style={{display:"flex",justifyContent:"space-between"}}>
-          {[["Total",apps.length,C.primary],["Interviews",apps.filter(a=>a.status==="Interview").length,C.purple],["Offers",apps.filter(a=>a.status==="Offer").length,C.orange]].map(([label,val,color])=>(
-            <div key={label} style={{textAlign:"center"}}>
-              <div style={{fontSize:20,fontWeight:800,color}}>{val}</div>
-              <div style={{fontSize:11,color:C.textSub,fontWeight:500}}>{label}</div>
-            </div>
-          ))}
+      <div className="nav-label">Workspace</div>
+      {nav.slice(0,3).map(item=>(
+        <button key={item.id} className={`nav-item ${activeNav===item.id?"active":""}`} onClick={()=>onChange(item.id)}>
+          <Icon name={item.icon} size={18} color={activeNav===item.id?"#fff":"currentColor"}/>
+          <span>{item.label}</span>
+          {item.badge!=null&&<span className="nav-badge">{item.badge}</span>}
+        </button>
+      ))}
+      <div className="nav-label">Account</div>
+      {nav.slice(3).map(item=>(
+        <button key={item.id} className={`nav-item ${activeNav===item.id?"active":""}`} onClick={()=>onChange(item.id)}>
+          <Icon name={item.icon} size={18} color={activeNav===item.id?"#fff":"currentColor"}/>
+          <span>{item.label}</span>
+        </button>
+      ))}
+      <div className="sidebar-foot">
+        <div className="upgrade-card">
+          <h4>Go Pro</h4>
+          <p>Unlimited apps, AI follow-ups &amp; cover letter helper.</p>
+          <button className="up-btn">Upgrade →</button>
         </div>
       </div>
-      <nav style={{display:"flex",flexDirection:"column",gap:2,flex:1}}>
-        {nav.map(item=>{
-          const isActive=active===item.id;
-          const c=isActive?C.primary:C.textSub;
-          return <button key={item.id} className={`nav-item ${isActive?"active":""}`} onClick={()=>onChange(item.id)}><item.icon c={c}/>{item.label}</button>;
-        })}
-      </nav>
-      <div style={{display:"flex",alignItems:"center",gap:10,padding:"10px 8px",borderTop:`1px solid ${C.border}`,marginTop:12}}>
-        <div style={{width:32,height:32,borderRadius:"50%",background:C.primarySoft,display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:700,color:C.primary,flexShrink:0}}>MS</div>
-        <div style={{minWidth:0}}>
-          <div style={{fontSize:13,fontWeight:600,color:C.textH,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>Morgan Smith</div>
-          <div style={{fontSize:11,color:C.textSub}}>Pro plan</div>
-        </div>
+    </aside>
+  );
+}
+
+/* ─── TOPBAR ─── */
+const PAGE_TITLES={dashboard:"Dashboard",applications:"Applications",tasks:"Tasks",profile:"Profile & Resume",settings:"Settings"};
+function Topbar({current}){
+  const title=PAGE_TITLES[current==="table"?"applications":current]||"ApplyFlow";
+  return(
+    <div className="topbar">
+      <h1 className="page-title">{title}</h1>
+      <div className="topbar-search">
+        <Icon name="search" size={16} color={C.muted2}/>
+        <input type="text" placeholder="Search applications, tasks…"/>
+        <span style={{color:C.muted2,fontSize:11,border:`1px solid ${C.border}`,padding:"1px 6px",borderRadius:5}}>⌘K</span>
+      </div>
+      <div className="topbar-right">
+        <button className="icon-btn"><Icon name="plus" size={16}/></button>
+        <button className="icon-btn"><Icon name="bell" size={16}/><span className="notif-dot"/></button>
+        <button className="avatar-btn">MS</button>
       </div>
     </div>
   );
 }
 
-/* ─────────────────────────────────────────
-   ROOT
-───────────────────────────────────────── */
+/* ─── ROOT ─── */
 export default function App(){
   const [page,setPage]  =useState("dashboard");
   const [apps,setApps]  =useState(()=>load("af_apps",SEED_APPS));
   const [tasks,setTasks]=useState(()=>load("af_tasks",SEED_TASKS));
   const [toast,setToast]=useState(null);
 
-  // persist on every change
   useEffect(()=>save("af_apps",apps),[apps]);
   useEffect(()=>save("af_tasks",tasks),[tasks]);
 
-  const showToast=msg=>setToast(msg);
-
-  const PAGE_TITLES={dashboard:"Dashboard",applications:"Applications",tasks:"Tasks",profile:"Profile & Resume",settings:"Settings"};
-
   useEffect(()=>{
     if(!document.getElementById("__af_css__")){
-      const s=document.createElement("style");s.id="__af_css__";s.textContent=GLOBAL_CSS;document.head.appendChild(s);
+      const s=document.createElement("style");
+      s.id="__af_css__";
+      s.textContent=GLOBAL_CSS;
+      document.head.appendChild(s);
     }
   },[]);
 
+  const showToast=msg=>setToast(msg);
+
   return(
-    <div style={{display:"flex",minHeight:"100vh",background:C.pageBg}}>
-      <Sidebar active={page} onChange={setPage} apps={apps}/>
-      <div style={{flex:1,minWidth:0,display:"flex",flexDirection:"column"}}>
-        {/* topbar */}
-        <div style={{background:C.cardBg,borderBottom:`1px solid ${C.border}`,padding:"14px 28px",display:"flex",alignItems:"center",justifyContent:"space-between",position:"sticky",top:0,zIndex:10}}>
-          <h1 style={{fontSize:20,fontWeight:800,color:C.textH,letterSpacing:"-0.4px"}}>{PAGE_TITLES[page]}</h1>
-          <div style={{display:"flex",alignItems:"center",gap:10}}>
-            <button style={{background:"none",border:`1px solid ${C.border}`,borderRadius:"50%",width:34,height:34,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer"}}><BellIc c={C.textSub} s={16}/></button>
-            <div style={{width:34,height:34,borderRadius:"50%",background:C.primarySoft,display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,fontWeight:700,color:C.primary,cursor:"pointer"}}>MS</div>
-          </div>
-        </div>
-        {/* content */}
-        <div style={{flex:1,padding:"26px 28px",overflowY:"auto"}}>
+    <div className="app">
+      <Sidebar active={page} onChange={setPage} apps={apps} tasks={tasks}/>
+      <div className="main">
+        <Topbar current={page}/>
+        <div className="content">
           {page==="dashboard"   &&<Dashboard    apps={apps} tasks={tasks}/>}
           {page==="applications"&&<ApplicationsPage apps={apps} setApps={setApps} showToast={showToast}/>}
           {page==="tasks"       &&<TasksPage tasks={tasks} setTasks={setTasks} showToast={showToast}/>}
           {page==="profile"     &&<ProfilePage/>}
-          {page==="settings"    &&<div className="card fade-up"><p style={{color:C.textSub,fontSize:14}}>Settings coming soon.</p></div>}
+          {page==="settings"    &&(
+            <div className="card fade-up" style={{maxWidth:480}}>
+              <div style={{width:64,height:64,margin:"0 0 16px",borderRadius:16,background:C.primarySoft,color:C.primary,display:"grid",placeItems:"center"}}>
+                <Icon name="settings" size={28} color={C.primary}/>
+              </div>
+              <h2 style={{margin:"0 0 6px",fontSize:20,fontWeight:700,color:C.ink}}>Settings</h2>
+              <p style={{color:C.muted,fontSize:13,margin:"0 0 16px"}}>Preferences and account settings coming soon.</p>
+              <button className="btn btn-primary">Notify me</button>
+            </div>
+          )}
         </div>
       </div>
       {toast&&<Toast message={toast} onClose={()=>setToast(null)}/>}
